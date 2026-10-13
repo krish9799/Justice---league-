@@ -1,0 +1,372 @@
+@page "/assistance-requests"
+@attribute [Authorize(Roles = "Victim,Family")]
+
+@using JusticalLeagueWeb.Data
+@using JusticalLeagueWeb.Models
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.EntityFrameworkCore
+@using AssistanceRequestModel = JusticalLeagueWeb.Models.AssistanceRequest
+@using JusticalLeagueWeb.Services
+
+@inject ApplicationDbContext DbContext
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager Navigation
+@inject AssistanceRequestAttachmentStorageService AttachmentStorage
+
+<PageTitle>Legal Assistance Requests | Justice League</PageTitle>
+
+<main class="requests-page">
+    <header class="page-header">
+        <a href="/victim-dashboard" class="brand">Justice League</a>
+        <a href="/victim-dashboard" class="back-link">Back to dashboard</a>
+    </header>
+
+    <section class="page-content">
+        <p class="eyebrow">LEGAL ASSISTANCE</p>
+        <h1>Request help and follow its progress.</h1>
+        <p class="intro">Share a brief overview so the team can review your request. You can return here any time to see status updates.</p>
+
+        <section class="request-form-section" aria-labelledby="request-form-title">
+            <h2 id="request-form-title">New request</h2>
+            <p class="privacy-note">Keep this summary general. Do not include names, addresses, account numbers, or confidential case details.</p>
+            <EditForm Model="draft" OnValidSubmit="SubmitRequest" FormName="assistance-request">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="form-grid">
+                    <label>
+                        Type of assistance
+                        <InputSelect @bind-Value="draft.RequestType" class="form-control">
+                            <option value="">Choose a topic</option>
+                            @foreach (var requestType in RequestTypes)
+                            {
+                                <option value="@requestType">@requestType</option>
+                            }
+                        </InputSelect>
+                    </label>
+
+                    <label>
+                        Timing
+                        <InputSelect @bind-Value="draft.Urgency" class="form-control">
+                            <option value="Standard">No immediate deadline</option>
+                            <option value="Time-sensitive">A deadline is approaching</option>
+                        </InputSelect>
+                    </label>
+
+                    <label>
+                        Preferred contact method
+                        <InputSelect @bind-Value="draft.PreferredContactMethod" class="form-control">
+                            <option value="Email">Email</option>
+                            <option value="In-app updates">In-app updates</option>
+                        </InputSelect>
+                    </label>
+                </div>
+
+                <label class="summary-field">
+                    Brief overview
+                    <InputTextArea @bind-Value="draft.Summary" class="form-control" rows="4" maxlength="1000" placeholder="What kind of support are you looking for? Keep details general." />
+                </label>
+
+                <label class="attachments-field">
+                    Supporting documents (optional)
+                    <InputFile OnChange="HandleAttachmentsSelected" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple />
+                    <span class="file-help">Up to 3 PDF, JPG, or PNG files; 5 MB each. Files are encrypted in your account's request record.</span>
+                </label>
+                @if (pendingAttachments.Count > 0)
+                {
+                    <ul class="pending-files">
+                        @foreach (var file in pendingAttachments)
+                        {
+                            <li>@file.Name (@(file.Size / 1024) KB)</li>
+                        }
+                    </ul>
+                }
+
+                <button class="submit-button" type="submit">Submit request</button>
+                @if (!string.IsNullOrWhiteSpace(message))
+                {
+                    <p class="status-message" role="status">@message</p>
+                }
+            </EditForm>
+        </section>
+
+        <section class="history-section" aria-labelledby="request-history-title">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">YOUR ACTIVITY</p>
+                    <h2 id="request-history-title">Request history</h2>
+                </div>
+                <span class="request-count">@requests.Count</span>
+            </div>
+
+            @if (requests.Count == 0)
+            {
+                <p class="empty-state">Your submitted requests will appear here with their latest status.</p>
+            }
+            else
+            {
+                <div class="request-list">
+                    @foreach (var request in requests)
+                    {
+                        <article class="request-item">
+                            <div class="request-heading">
+                                <div>
+                                    <h3>@request.RequestType</h3>
+                                    <p class="submitted-date">Submitted @request.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")</p>
+                                </div>
+                                <span class="status-badge @GetStatusClass(request.Status)">@request.Status</span>
+                            </div>
+                            <p class="request-summary">@request.Summary</p>
+                            @if (!string.IsNullOrWhiteSpace(request.StatusUpdate))
+                            {
+                                <div class="status-update">
+                                    <strong>Latest update</strong>
+                                    <p>@request.StatusUpdate</p>
+                                </div>
+                            }
+                            @foreach (var attachment in attachments.Where(file => file.AssistanceRequestId == request.Id))
+                            {
+                                <a class="attachment-link" href="/assistance-requests/attachments/@attachment.Id/download">Download supporting document: @attachment.FileName</a>
+                            }
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+    </section>
+</main>
+
+@code {
+    private static readonly string[] RequestTypes =
+    [
+        "Family matters", "Criminal law", "Civil rights", "Housing or property",
+        "Employment", "Consumer issue", "Other"
+    ];
+
+    private AssistanceRequestForm draft = new();
+    private List<AssistanceRequestModel> requests = [];
+    private List<IBrowserFile> pendingAttachments = [];
+    private List<AssistanceAttachmentInfo> attachments = [];
+    private string? currentUserId;
+    private string message = string.Empty;
+    private const long MaxAttachmentBytes = 5 * 1024 * 1024;
+    private const int MaxAttachments = 3;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        currentUserId = authState.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrWhiteSpace(currentUserId))
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        await LoadRequests();
+    }
+
+    private async Task SubmitRequest()
+    {
+        if (string.IsNullOrWhiteSpace(currentUserId)
+            || !RequestTypes.Contains(draft.RequestType, StringComparer.Ordinal)
+            || draft.PreferredContactMethod is not ("Email" or "In-app updates")
+            || draft.Urgency is not ("Standard" or "Time-sensitive")
+            || string.IsNullOrWhiteSpace(draft.Summary)
+            || pendingAttachments.Any(file => file.Size <= 0 || file.Size > MaxAttachmentBytes))
+        {
+            message = "Check the request details and try again.";
+            return;
+        }
+
+        var bufferedAttachments = new List<(IBrowserFile File, byte[] Contents)>();
+        try
+        {
+            foreach (var file in pendingAttachments)
+            {
+                await using var uploadStream = file.OpenReadStream(MaxAttachmentBytes);
+                await using var memoryStream = new MemoryStream();
+                await uploadStream.CopyToAsync(memoryStream);
+                var contents = memoryStream.ToArray();
+                AssistanceRequestAttachmentStorageService.ValidateFile(file.Name, contents);
+                bufferedAttachments.Add((file, contents));
+            }
+        }
+        catch (InvalidOperationException exception)
+        {
+            message = $"A supporting document was rejected: {exception.Message}";
+            return;
+        }
+        catch (IOException)
+        {
+            message = "A supporting document could not be read. The request was not submitted.";
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        var request = new AssistanceRequestModel
+        {
+            UserId = currentUserId,
+            RequestType = draft.RequestType,
+            Summary = draft.Summary.Trim(),
+            PreferredContactMethod = draft.PreferredContactMethod,
+            Urgency = draft.Urgency,
+            Status = AssistanceRequestStatuses.Submitted,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        await using var transaction = await DbContext.Database.BeginTransactionAsync();
+        DbContext.AssistanceRequests.Add(request);
+        await DbContext.SaveChangesAsync();
+        var uploadedCount = 0;
+        try
+        {
+            foreach (var attachment in bufferedAttachments)
+            {
+                await AttachmentStorage.AddAsync(request.Id, currentUserId, attachment.File.Name, attachment.Contents);
+                uploadedCount++;
+            }
+            await transaction.CommitAsync();
+        }
+        catch (InvalidOperationException exception)
+        {
+            await transaction.RollbackAsync();
+            message = $"The request and supporting documents were not saved: {exception.Message}";
+            return;
+        }
+        catch (IOException)
+        {
+            await transaction.RollbackAsync();
+            message = "The request and supporting documents were not saved because a file could not be read. Please try again.";
+            return;
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            await transaction.RollbackAsync();
+            message = "The request and supporting documents could not be saved. Please try again.";
+            return;
+        }
+
+        draft = new AssistanceRequestForm();
+        pendingAttachments.Clear();
+        message = uploadedCount == 0
+            ? "Your request was submitted."
+            : $"Your request and {uploadedCount} supporting document(s) were submitted.";
+        await LoadRequests();
+    }
+
+    private void HandleAttachmentsSelected(InputFileChangeEventArgs args)
+    {
+        IReadOnlyList<IBrowserFile> files;
+        try
+        {
+            files = args.GetMultipleFiles(MaxAttachments);
+        }
+        catch (InvalidOperationException)
+        {
+            pendingAttachments.Clear();
+            message = "You can attach no more than 3 files to one request.";
+            return;
+        }
+
+        var allowedExtensions = new HashSet<string>([".pdf", ".jpg", ".jpeg", ".png"], StringComparer.OrdinalIgnoreCase);
+        if (files.Any(file => !allowedExtensions.Contains(Path.GetExtension(file.Name))))
+        {
+            pendingAttachments.Clear();
+            message = "Only PDF, JPG, and PNG supporting documents are accepted.";
+            return;
+        }
+
+        if (files.Any(file => file.Size <= 0 || file.Size > MaxAttachmentBytes))
+        {
+            pendingAttachments.Clear();
+            message = "Each supporting document must be non-empty and no larger than 5 MB.";
+            return;
+        }
+
+        pendingAttachments = files.ToList();
+        message = string.Empty;
+    }
+
+    private async Task LoadRequests()
+    {
+        requests = await DbContext.AssistanceRequests
+            .AsNoTracking()
+            .Where(request => request.UserId == currentUserId)
+            .OrderByDescending(request => request.CreatedAt)
+            .ToListAsync();
+        attachments = await AttachmentStorage.ListForUserAsync(currentUserId!);
+    }
+
+    private static string GetStatusClass(string status) => status switch
+    {
+        AssistanceRequestStatuses.InReview => "in-review",
+        AssistanceRequestStatuses.Contacted => "contacted",
+        AssistanceRequestStatuses.Closed => "closed",
+        _ => "submitted"
+    };
+
+    private sealed class AssistanceRequestForm
+    {
+        [Required]
+        [StringLength(100)]
+        public string RequestType { get; set; } = string.Empty;
+
+        [Required]
+        [StringLength(1000)]
+        public string Summary { get; set; } = string.Empty;
+
+        [Required]
+        [StringLength(50)]
+        public string PreferredContactMethod { get; set; } = "Email";
+
+        [Required]
+        [StringLength(30)]
+        public string Urgency { get; set; } = "Standard";
+    }
+}
+
+<style>
+    .requests-page { min-height: 100vh; background: #f6f8fc; color: #172554; font-family: Arial, sans-serif; }
+    .page-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 6%; background: #fff; border-bottom: 1px solid #e2e8f0; }
+    .brand { color: #172554; font-size: 20px; font-weight: 800; text-decoration: none; }
+    .back-link { color: #245395; text-decoration: none; font-weight: 600; }
+    .page-content { max-width: 900px; margin: 34px auto; padding: 0 22px 48px; }
+    .eyebrow { margin: 0 0 8px; color: #137c68; font-size: 12px; font-weight: 800; letter-spacing: 1px; }
+    h1 { max-width: 700px; margin: 0; font-size: 34px; line-height: 1.2; }
+    .intro { max-width: 650px; margin: 12px 0 26px; color: #5c687b; line-height: 1.65; }
+    .request-form-section, .request-item { padding: 22px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; }
+    .request-form-section h2, .history-section h2 { margin: 0; font-size: 21px; }
+    .privacy-note { max-width: 730px; margin: 8px 0 18px; color: #667085; font-size: 13px; line-height: 1.6; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    label { display: block; color: #344054; font-size: 14px; font-weight: 650; }
+    .form-control { display: block; width: 100%; box-sizing: border-box; margin-top: 7px; padding: 11px 12px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #172554; font: inherit; }
+    .form-control:focus { outline: 2px solid #99d8cd; border-color: #137c68; }
+    .summary-field, .attachments-field { margin-top: 17px; }
+    .file-help { display: block; margin-top: 7px; color: #667085; font-size: 13px; font-weight: 400; line-height: 1.5; }
+    .pending-files { margin: 9px 0 0; padding-left: 20px; color: #475467; font-size: 13px; }
+    .submit-button { margin-top: 18px; padding: 12px 17px; border: 0; border-radius: 6px; background: #176b5b; color: #fff; font-weight: 700; cursor: pointer; }
+    .status-message { color: #176b5b; font-weight: 600; }
+    .history-section { margin-top: 34px; }
+    .section-heading, .request-heading { display: flex; align-items: center; justify-content: space-between; gap: 15px; }
+    .section-heading { margin-bottom: 14px; }
+    .request-count { min-width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: #dceee9; color: #176b5b; font-weight: 700; }
+    .empty-state { padding: 20px; border-top: 1px solid #d8e0ea; color: #667085; }
+    .request-list { display: grid; gap: 12px; }
+    .request-heading h3 { margin: 0; font-size: 17px; }
+    .submitted-date { margin: 6px 0 0; color: #667085; font-size: 13px; }
+    .status-badge { flex-shrink: 0; padding: 6px 9px; border-radius: 4px; font-size: 12px; font-weight: 700; }
+    .submitted { background: #edf3fb; color: #315b83; }
+    .in-review { background: #fff2cc; color: #7b5400; }
+    .contacted { background: #dceee9; color: #176b5b; }
+    .closed { background: #eceff3; color: #475467; }
+    .request-summary { margin: 16px 0 0; color: #344054; line-height: 1.6; white-space: pre-wrap; }
+    .status-update { margin-top: 16px; padding-top: 12px; border-top: 1px solid #e2e8f0; color: #344054; font-size: 14px; }
+    .status-update p { margin: 6px 0 0; line-height: 1.6; white-space: pre-wrap; }
+    .attachment-link { display: block; margin-top: 12px; color: #245395; font-size: 13px; font-weight: 650; }
+    @@media (max-width: 620px) { .page-content { margin-top: 24px; } h1 { font-size: 28px; } .form-grid { grid-template-columns: 1fr; } .request-form-section, .request-item { padding: 17px; } }
+</style>

@@ -1,0 +1,403 @@
+﻿@page "/"
+
+<PageTitle>Justice League | Justice for Everyone</PageTitle>
+
+<div class="jl-page">
+    <header class="jl-navbar">
+        <div class="jl-brand">
+            <span class="jl-logo">⚖</span>
+            <span>JUSTICE <strong>LEAGUE</strong></span>
+        </div>
+        <nav>
+            <a href="#about">About</a>
+            <a href="#services">Services</a>
+            <a href="/seeking-help">Get Support</a>
+        </nav>
+        <div class="jl-account-links">
+            <a class="jl-login" href="/login">Log in</a>
+            <a class="jl-login jl-register" href="/register">Create account</a>
+        </div>
+    </header><main>
+    <section class="jl-hero">
+        <div class="jl-hero-content">
+            <span class="jl-label">JUSTICE • DIGNITY • SUPPORT</span>
+            <h1>Everyone deserves<br />to be <span>heard.</span></h1>
+            <p>
+                A platform connecting people with legal information,
+                support resources and legal professionals.
+                Because every voice matters.
+            </p>
+            <div class="jl-actions">
+                <a class="jl-primary" href="/register">Get Started ↗</a>
+                <a class="jl-secondary" href="#about">Discover Our Mission</a>
+            </div>
+            <div class="jl-note">A step towards accessible legal support for everyone.</div>
+        </div>
+
+        <div class="jl-hero-art">
+            <div class="jl-circle"></div>
+            <div class="jl-scale">⚖️</div>
+            <div class="jl-floating-card">
+                <span class="jl-card-icon">✦</span>
+                <div>
+                    <strong>Your voice matters.</strong>
+                    <p>Know your rights. Find support.</p>
+                </div>
+            </div>
+            <span class="jl-orbit orbit-one"></span>
+            <span class="jl-orbit orbit-two"></span>
+        </div>
+    </section>
+
+    <section class="jl-roles" id="roles">
+        <div class="jl-section-heading">
+            <span class="jl-label">HOW CAN WE HELP?</span>
+            <h2>Support that starts with you.</h2>
+            <p>Choose the option that best describes your needs.</p>
+        </div>
+
+        <div class="jl-role-grid">
+            <article class="jl-role-card">
+                <div class="jl-role-icon">🛡️</div>
+                <span class="jl-role-number">01 / INDIVIDUAL</span>
+                <h3>I'm seeking help</h3>
+                <p>Explore legal information, understand available resources and find potential legal assistance.</p>
+                <a href="/seeking-help">Explore Support ↗</a>
+            </article>
+
+            <article class="jl-role-card featured">
+                <div class="jl-role-icon">🤝</div>
+                <span class="jl-role-number">02 / FAMILY</span>
+                <h3>I'm supporting someone</h3>
+                <p>Find guidance and resources for families navigating difficult or unresolved legal situations.</p>
+                <a href="/support">Find Resources ↗</a>
+            </article>
+
+            <article class="jl-role-card">
+                <div class="jl-role-icon">⚖️</div>
+                <span class="jl-role-number">03 / PROFESSIONAL</span>
+                <h3>I'm a legal professional</h3>
+                <p>Connect with people seeking legal assistance and explore opportunities to contribute.</p>
+                <a href="/find-a-lawyer">Explore Opportunities ↗</a>
+            </article>
+        </div>
+    </section>
+
+    <section class="jl-services" id="services">
+        <div>
+            <span class="jl-label">BUILT AROUND ACCESS</span>
+            <h2>Information.<br />Connection. Support.</h2>
+        </div>
+        <div class="jl-service-list">
+            <a href="/legal-information"><span>01</span><strong>Legal Information</strong><span>↗</span></a>
+            <a href="/reported-cases"><span>02</span><strong>Reported Case Exploration</strong><span>↗</span></a>
+            <a href="/find-a-lawyer"><span>03</span><strong>Find Legal Professionals</strong><span>↗</span></a>
+            <a href="/support"><span>04</span><strong>Support Resources</strong><span>↗</span></a>
+        </div>
+    </section>
+
+    <section class="jl-about" id="about">
+        <span class="jl-label">OUR MISSION</span>
+        <h2>Justice begins with being heard.</h2>
+        <p>
+            Justice League aims to make legal information easier to access
+            and help people discover possible avenues of support.
+        </p>
+        <p class="jl-disclaimer">
+            This platform is an educational project, not a substitute for
+            qualified legal advice. Case information and allegations must
+            be assessed fairly and verified through appropriate sources.
+        </p>
+    </section>
+</main>
+
+<footer class="jl-footer">
+    <div class="jl-brand"><span class="jl-logo">⚖</span> JUSTICE <strong>LEAGUE</strong></div>
+    <span>Justice. Support. Hope.</span>
+    <span>© 2026 Justice League Project</span>
+</footer>
+
+</div><style>
+    :root {
+        color-scheme: light;
+    }
+
+    .jl-page {
+        --navy: #101d3a;
+        --blue: #284d91;
+        --gold: #d8b779;
+        --muted: #6c7890;
+        --pale: #f3f6fb;
+        color: var(--navy);
+        background: #fff;
+        font-family: Inter, "Segoe UI", Arial, sans-serif;
+        margin: -1rem;
+        min-height: 100vh;
+    }
+
+    .jl-navbar {
+        min-height: 76px;
+        padding: 16px 7%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        border-bottom: 1px solid #e9edf4;
+    }
+
+    .jl-brand {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 14px;
+        letter-spacing: 1.5px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .jl-brand strong { color: var(--blue); }
+
+    .jl-logo {
+        font-size: 28px;
+        color: var(--blue);
+    }
+
+    .jl-navbar nav {
+        display: flex;
+        gap: 30px;
+    }
+
+    .jl-navbar a, .jl-role-card a {
+        text-decoration: none;
+        color: inherit;
+        font-size: 13px;
+    }
+
+    .jl-navbar nav a { color: var(--muted); }
+
+    .jl-login {
+        border: 1px solid #dbe2ee;
+        padding: 12px 18px;
+        border-radius: 5px;
+        font-weight: 600;
+    }
+
+    .jl-hero {
+        background: linear-gradient(115deg, #f5f7fc 0%, #fff 75%);
+        padding: 80px 9% 85px;
+        display: grid;
+        grid-template-columns: 1.15fr 0.85fr;
+        align-items: center;
+        gap: 30px;
+        overflow: hidden;
+    }
+
+    .jl-label {
+        color: var(--blue);
+        letter-spacing: 2px;
+        font-size: 10px;
+        font-weight: 800;
+    }
+
+    .jl-hero h1 {
+        font-size: clamp(40px, 5.5vw, 70px);
+        line-height: 1.08;
+        letter-spacing: -2.5px;
+        margin: 24px 0;
+        font-weight: 750;
+    }
+
+    .jl-hero h1 span { color: var(--blue); }
+
+    .jl-hero-content > p {
+        max-width: 470px;
+        color: var(--muted);
+        line-height: 1.9;
+        font-size: 15px;
+    }
+
+    .jl-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 28px;
+    }
+
+    .jl-primary, .jl-secondary {
+        padding: 15px 19px;
+        border-radius: 5px;
+        font-size: 12px;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    .jl-primary {
+        color: #fff;
+        background: var(--navy);
+    }
+
+    .jl-secondary {
+        border: 1px solid #dbe2ee;
+        color: var(--navy);
+    }
+
+    .jl-note {
+        color: #8490a5;
+        font-size: 11px;
+        margin-top: 30px;
+    }
+
+    .jl-hero-art {
+        min-height: 330px;
+        position: relative;
+        display: grid;
+        place-items: center;
+    }
+
+    .jl-circle {
+        width: min(280px, 75%);
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: linear-gradient(145deg, #e3eaf7, #f7f9fd);
+        border: 1px solid #dbe3f1;
+    }
+
+    .jl-scale {
+        position: absolute;
+        font-size: 115px;
+        filter: drop-shadow(0 12px 10px #17284920);
+    }
+
+    .jl-orbit {
+        position: absolute;
+        border: 1px solid #cbd6e8;
+        border-radius: 50%;
+        transform: rotate(-25deg);
+    }
+
+    .orbit-one { width: 340px; height: 150px; }
+    .orbit-two { width: 300px; height: 230px; transform: rotate(35deg); }
+
+    .jl-floating-card {
+        position: absolute;
+        right: -2%;
+        bottom: 20px;
+        background: white;
+        padding: 17px;
+        border: 1px solid #e7ebf3;
+        border-radius: 8px;
+        box-shadow: 0 12px 40px #16284a12;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .jl-card-icon { font-size: 27px; color: var(--gold); }
+    .jl-floating-card strong { font-size: 12px; }
+    .jl-floating-card p { font-size: 10px; color: var(--muted); margin: 5px 0 0; }
+
+    .jl-roles { padding: 75px 8%; }
+
+    .jl-section-heading { text-align: center; margin-bottom: 38px; }
+
+    .jl-section-heading h2, .jl-services h2, .jl-about h2 {
+        font-size: clamp(27px, 3.5vw, 40px);
+        letter-spacing: -1px;
+        margin: 15px 0;
+    }
+
+    .jl-section-heading p, .jl-about > p {
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.8;
+    }
+
+    .jl-role-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+    }
+
+    .jl-role-card {
+        padding: 27px 23px;
+        border: 1px solid #e5eaf2;
+        border-radius: 8px;
+        background: #fff;
+        transition: transform .2s, box-shadow .2s;
+    }
+
+    .jl-role-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 14px 35px #10234410;
+    }
+
+    .jl-role-card.featured {
+        background: var(--navy);
+        color: #fff;
+        border-color: var(--navy);
+    }
+
+    .jl-role-icon { font-size: 28px; margin-bottom: 24px; }
+    .jl-role-number { font-size: 9px; letter-spacing: 1.5px; color: #8390a7; }
+    .featured .jl-role-number { color: #bac8e0; }
+
+    .jl-role-card h3 { font-size: 19px; margin: 14px 0; }
+    .jl-role-card p { font-size: 12px; line-height: 1.9; color: var(--muted); min-height: 68px; }
+    .featured p { color: #d0d8e8; }
+    .jl-role-card a { display: inline-block; margin-top: 14px; font-weight: 700; color: var(--blue); }
+    .featured a { color: #e4c989; }
+
+    .jl-services {
+        background: var(--pale);
+        padding: 70px 9%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 50px;
+        align-items: center;
+    }
+
+    .jl-service-list > div {
+        display: flex;
+        gap: 15px;
+        align-items: center;
+        justify-content: space-between;
+        padding: 19px 0;
+        border-bottom: 1px solid #dce3ef;
+        font-size: 13px;
+    }
+
+    .jl-service-list > div span:first-child { color: #8794aa; font-size: 10px; }
+    .jl-service-list > div strong { flex: 1; font-weight: 600; }
+    .jl-service-list > div span:last-child { color: var(--blue); }
+
+    .jl-about { text-align: center; padding: 75px 10%; }
+    .jl-about > p { max-width: 660px; margin: 12px auto; }
+    .jl-about .jl-disclaimer { font-size: 11px; color: #8a94a6; }
+
+    .jl-footer {
+        background: #f7f8fb;
+        border-top: 1px solid #e9edf4;
+        padding: 25px 7%;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 15px;
+        font-size: 11px;
+        color: var(--muted);
+    }
+
+    @@media (max-width: 760px) {
+        .jl-navbar { padding: 15px 5%; flex-wrap: wrap; }
+        .jl-navbar nav { order: 3; width: 100%; justify-content: center; gap: 22px; }
+        .jl-navbar nav a { font-size: 11px; }
+        .jl-login { padding: 10px 12px; font-size: 11px !important; }
+        .jl-hero { grid-template-columns: 1fr; padding: 55px 7%; }
+        .jl-hero-art { min-height: 280px; }
+        .jl-floating-card { right: 0; }
+        .jl-role-grid { grid-template-columns: 1fr; }
+        .jl-role-card p { min-height: auto; }
+        .jl-services { grid-template-columns: 1fr; gap: 20px; padding: 55px 8%; }
+        .jl-footer { flex-direction: column; align-items: flex-start; }
+    }
+</style>

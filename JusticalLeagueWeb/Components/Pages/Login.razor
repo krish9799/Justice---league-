@@ -1,0 +1,54 @@
+@page "/login"
+
+<PageTitle>Login | Justice League</PageTitle>
+
+<div style="max-width:400px;margin:60px auto;padding:30px;border-radius:16px;background:#fff;box-shadow:0 4px 20px #0002;font-family:Arial;">
+    <h2 style="text-align:center;color:#172554;">⚖️ Justice League</h2>
+    <h3 style="text-align:center;">Welcome Back</h3>
+    <p style="text-align:center;color:#666;">Sign in to continue</p>
+
+    <form method="post" action="/account/login">
+        <AntiforgeryToken />
+        <label>Email</label>
+        <input name="Email" type="email" class="form-control" required />
+
+        <br />
+
+        <label>Password</label>
+        <input name="Password" type="password" class="form-control" minlength="8" required />
+
+        <br />
+
+        <button type="submit" style="width:100%;padding:12px;background:#172554;color:white;border:0;border-radius:8px;cursor:pointer;">
+            Login
+        </button>
+    </form>
+
+    <p style="text-align:center;margin-top:20px;">
+        New here? <a href="/register">Create an account</a>
+    </p>
+
+    <p style="text-align:center;">
+        <a href="/">← Back to Home</a>
+    </p>
+
+    @if (ErrorMessage is not null)
+    {
+        <p style="text-align:center;color:#b91c1c;">@ErrorMessage</p>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "error")]
+    public string? Error { get; set; }
+
+    [SupplyParameterFromQuery(Name = "registered")]
+    public string? Registered { get; set; }
+
+    private string? ErrorMessage => Error switch
+    {
+        "locked-out" => "Your account is temporarily locked. Please try again later.",
+        "invalid-credentials" => "Invalid email or password.",
+        _ => null
+    };
+}

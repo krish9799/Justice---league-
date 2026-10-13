@@ -1,0 +1,331 @@
+@page "/lawyer-profile"
+@attribute [Authorize(Roles = ApplicationRoles.Lawyer)]
+@using JusticalLeagueWeb.Data
+@using JusticalLeagueWeb.Models
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Hosting
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using LawyerProfileModel = JusticalLeagueWeb.Models.LawyerProfile
+
+<PageTitle>Lawyer Profile</PageTitle>
+
+<h3>Professional Profile</h3>
+<p>Share your qualifications and practice details. An administrator will review your enrollment information before your profile is verified.</p>
+<EditForm Model="@profile" OnValidSubmit="@SubmitProfile" FormName="lawyer-profile">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+<label>Full Name</label>
+<InputText class="form-control mb-3" @bind-Value="profile.FullName" />
+
+<label>Bar Council Enrollment Number</label>
+<InputText class="form-control mb-3" @bind-Value="profile.BarCouncilEnrollmentNumber" />
+
+<label>State Bar Council</label>
+<InputText class="form-control mb-3" @bind-Value="profile.StateBarCouncil" />
+
+<label>Qualifications</label>
+<InputText class="form-control mb-3" @bind-Value="profile.Qualifications" placeholder="LL.B. or other applicable law degree" />
+
+<label>University or Institution</label>
+<InputText class="form-control mb-3" @bind-Value="profile.UniversityOrInstitution" />
+
+<label>Additional legal qualifications or certifications</label>
+<InputText class="form-control mb-3" @bind-Value="profile.AdditionalLegalQualifications" placeholder="Separate multiple qualifications with commas" />
+
+<label>Professional memberships</label>
+<InputText class="form-control mb-3" @bind-Value="profile.ProfessionalMemberships" placeholder="Bar associations or other professional bodies" />
+
+<fieldset class="mb-3">
+    <legend>Areas of legal practice</legend>
+    <p class="text-muted">Choose one or more areas.</p>
+    <div class="d-flex flex-wrap gap-3">
+        @foreach (var area in AvailablePracticeAreas)
+        {
+            <label class="form-check">
+                <input class="form-check-input" type="checkbox" checked="@selectedPracticeAreas.Contains(area)" @onchange="args => TogglePracticeArea(area, args.Value is true)" />
+                <span class="form-check-label">@area</span>
+            </label>
+        }
+    </div>
+</fieldset>
+
+<label>Professional biography</label>
+<InputTextArea class="form-control mb-3" @bind-Value="profile.ProfessionalBiography" rows="5" maxlength="3000" placeholder="Describe your professional background and the clients you support." />
+
+<label>Years of Experience</label>
+<InputNumber class="form-control mb-3" @bind-Value="profile.YearsOfExperience" />
+
+<label>Languages</label>
+<InputText class="form-control mb-3" @bind-Value="profile.Languages" />
+
+<label>Location</label>
+<InputText class="form-control mb-3" @bind-Value="profile.Location" />
+
+<label>Consultation Fee (₹)</label>
+<InputNumber class="form-control mb-3" @bind-Value="profile.ConsultationFee" />
+
+<label>Bar Council Enrollment Certificate</label>
+<InputFile @key="documentInputKey" class="form-control mb-2" OnChange="HandleVerificationDocumentSelected" accept=".pdf,.jpg,.jpeg,.png" />
+<p class="text-muted">PDF, JPG, or PNG; maximum 5 MB. The document is stored privately for verification.</p>
+@if (!string.IsNullOrWhiteSpace(documentName))
+{
+    <p>Selected: @documentName</p>
+}
+
+<div class="form-check mb-3">
+    <InputCheckbox class="form-check-input" @bind-Value="profile.OffersFreeAssistance" />
+    <label class="form-check-label">I offer free legal assistance</label>
+</div>
+
+<button type="submit" class="btn btn-primary">@(isEditing ? "Save and resubmit for review" : "Submit for Verification")</button>
+
+</EditForm>@if (!string.IsNullOrEmpty(message))
+{
+<p class="mt-3">@message</p>
+}
+@if (profileSaved)
+{
+    <a class="btn btn-outline-primary" href="/lawyer-dashboard">Continue to Lawyer Dashboard</a>
+}
+
+@code {
+private LawyerProfileModel profile = new();
+private string message = "";
+
+[Inject] private ApplicationDbContext DbContext { get; set; } = default!;
+[Inject] private AuthenticationStateProvider AuthenticationStateProvider { get; set; } = default!;
+[Inject] private UserManager<ApplicationUser> UserManager { get; set; } = default!;
+[Inject] private IWebHostEnvironment Environment { get; set; } = default!;
+
+private const long MaxVerificationDocumentBytes = 5 * 1024 * 1024;
+private static readonly HashSet<string> AllowedDocumentExtensions = new(StringComparer.OrdinalIgnoreCase)
+{
+    ".pdf", ".jpg", ".jpeg", ".png"
+};
+private IBrowserFile? verificationDocument;
+private string documentName = "";
+private int documentInputKey;
+private bool profileSaved;
+private bool isEditing;
+private readonly HashSet<string> selectedPracticeAreas = new(StringComparer.Ordinal);
+private static readonly string[] AvailablePracticeAreas =
+[
+    "Family Law", "Criminal Law", "Civil Litigation", "Constitutional Law",
+    "Corporate and Business Law", "Property Law", "Employment Law",
+    "Immigration Law", "Consumer Protection", "Intellectual Property", "Other"
+];
+
+protected override async Task OnInitializedAsync()
+{
+    var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+    var currentUser = await UserManager.GetUserAsync(authState.User);
+
+    if (currentUser is not null)
+    {
+        var savedProfile = await DbContext.LawyerProfiles
+            .SingleOrDefaultAsync(existing => existing.UserId == currentUser.Id);
+
+        if (savedProfile is not null)
+        {
+            profile = savedProfile;
+            isEditing = true;
+            documentName = savedProfile.VerificationDocumentFileName ?? "";
+            if (!string.IsNullOrWhiteSpace(savedProfile.PracticeAreas))
+            {
+                try
+                {
+                    var areas = System.Text.Json.JsonSerializer.Deserialize<string[]>(savedProfile.PracticeAreas);
+                    if (areas is not null)
+                    {
+                        selectedPracticeAreas.UnionWith(areas);
+                    }
+                }
+                catch (System.Text.Json.JsonException)
+                {
+                    selectedPracticeAreas.Add(savedProfile.Specialization);
+                }
+            }
+            else if (!string.IsNullOrWhiteSpace(savedProfile.Specialization))
+            {
+                selectedPracticeAreas.Add(savedProfile.Specialization);
+            }
+        }
+        else
+        {
+            profile.UserId = currentUser.Id;
+        }
+    }
+}
+
+private void TogglePracticeArea(string area, bool isSelected)
+{
+    if (isSelected)
+    {
+        selectedPracticeAreas.Add(area);
+    }
+    else
+    {
+        selectedPracticeAreas.Remove(area);
+    }
+
+    profile.Specialization = selectedPracticeAreas.OrderBy(selectedArea => selectedArea).FirstOrDefault() ?? "";
+}
+
+private void HandleVerificationDocumentSelected(InputFileChangeEventArgs args)
+{
+    var selectedFile = args.File;
+    var extension = Path.GetExtension(selectedFile.Name);
+
+    if (selectedFile.Size > MaxVerificationDocumentBytes)
+    {
+        verificationDocument = null;
+        documentName = "";
+        message = "The verification document must be 5 MB or smaller.";
+        documentInputKey++;
+        return;
+    }
+
+    if (selectedFile.Size == 0)
+    {
+        verificationDocument = null;
+        documentName = "";
+        message = "The verification document cannot be empty.";
+        documentInputKey++;
+        return;
+    }
+
+    if (!AllowedDocumentExtensions.Contains(extension))
+    {
+        verificationDocument = null;
+        documentName = "";
+        message = "Upload the enrollment certificate as a PDF, JPG, or PNG file.";
+        documentInputKey++;
+        return;
+    }
+
+    verificationDocument = selectedFile;
+    documentName = Path.GetFileName(selectedFile.Name);
+    message = "";
+}
+
+private async Task SubmitProfile()
+{
+    var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+    var currentUser = await UserManager.GetUserAsync(authState.User);
+
+    if (currentUser is null)
+    {
+        message = "You must be signed in before creating a lawyer profile.";
+        return;
+    }
+
+    if (!await UserManager.IsInRoleAsync(currentUser, ApplicationRoles.Lawyer))
+    {
+        message = "Only lawyers can create a lawyer profile.";
+        return;
+    }
+
+    if (verificationDocument is null && string.IsNullOrWhiteSpace(profile.VerificationDocumentPath))
+    {
+        message = "Upload your Bar Council enrollment certificate to submit your profile.";
+        return;
+    }
+
+    if (selectedPracticeAreas.Count == 0)
+    {
+        message = "Choose at least one area of legal practice.";
+        return;
+    }
+
+    profile.UserId = currentUser.Id;
+    profile.PracticeAreas = System.Text.Json.JsonSerializer.Serialize(selectedPracticeAreas.OrderBy(area => area));
+    if (string.IsNullOrWhiteSpace(profile.Specialization))
+    {
+        profile.Specialization = selectedPracticeAreas.OrderBy(area => area).First();
+    }
+    profile.VerificationStatus = LawyerVerificationStatus.Pending;
+    profile.CreatedAt = DateTime.UtcNow;
+
+    var existingDocumentPath = profile.VerificationDocumentPath;
+    string? newDocumentPath = null;
+
+    try
+    {
+        if (verificationDocument is not null)
+        {
+            var documentDirectory = Path.Combine(Environment.ContentRootPath, "App_Data", "LawyerVerificationDocuments");
+            Directory.CreateDirectory(documentDirectory);
+            var storedFileName = $"{Guid.NewGuid():N}{Path.GetExtension(verificationDocument.Name).ToLowerInvariant()}";
+            newDocumentPath = Path.Combine(documentDirectory, storedFileName);
+
+            await using var uploadedStream = verificationDocument.OpenReadStream(MaxVerificationDocumentBytes);
+            await using var uploadedBuffer = new MemoryStream();
+            await uploadedStream.CopyToAsync(uploadedBuffer);
+            var fileContents = uploadedBuffer.ToArray();
+            var extension = Path.GetExtension(verificationDocument.Name).ToLowerInvariant();
+            if (!HasValidDocumentSignature(extension, fileContents))
+            {
+                message = "The file contents do not match a supported PDF, JPG, or PNG document.";
+                return;
+            }
+
+            await File.WriteAllBytesAsync(newDocumentPath, fileContents);
+
+            profile.VerificationDocumentPath = storedFileName;
+            profile.VerificationDocumentFileName = documentName;
+        }
+
+        if (!isEditing)
+        {
+            DbContext.LawyerProfiles.Add(profile);
+        }
+        await DbContext.SaveChangesAsync();
+
+        if (newDocumentPath is not null && !string.IsNullOrWhiteSpace(existingDocumentPath))
+        {
+            var previousPath = Path.Combine(Environment.ContentRootPath, "App_Data", "LawyerVerificationDocuments", Path.GetFileName(existingDocumentPath));
+            try
+            {
+                if (File.Exists(previousPath))
+                {
+                    File.Delete(previousPath);
+                }
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+    catch
+    {
+        if (newDocumentPath is not null && File.Exists(newDocumentPath))
+        {
+            File.Delete(newDocumentPath);
+        }
+
+        message = "The profile or document could not be saved. Please try again.";
+        return;
+    }
+
+    message = "Your lawyer profile has been saved successfully and is pending verification.";
+    profileSaved = true;
+
+    verificationDocument = null;
+    documentInputKey++;
+}
+
+private static bool HasValidDocumentSignature(string extension, byte[] contents) => extension switch
+{
+    ".pdf" => contents.AsSpan().StartsWith("%PDF-"u8),
+    ".jpg" or ".jpeg" => contents.Length >= 3 && contents[0] == 0xFF && contents[1] == 0xD8 && contents[2] == 0xFF,
+    ".png" => contents.AsSpan().StartsWith(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }),
+    _ => false
+};
+
+}

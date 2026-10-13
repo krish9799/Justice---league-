@@ -1,0 +1,238 @@
+@page "/victim-profile"
+@attribute [Authorize(Roles = "Victim,Family")]
+
+@using JusticalLeagueWeb.Data
+@using JusticalLeagueWeb.Models
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using VictimProfileModel = JusticalLeagueWeb.Models.VictimProfile
+
+@inject ApplicationDbContext DbContext
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject UserManager<ApplicationUser> UserManager
+@inject NavigationManager Navigation
+
+<PageTitle>Support Profile | Justice League</PageTitle>
+
+<main class="profile-page">
+    <header class="profile-header">
+        <a href="/victim-dashboard" class="brand">Justice League</a>
+        <a href="/victim-dashboard" class="back-link">Back to dashboard</a>
+    </header>
+
+    <section class="profile-content">
+        <p class="eyebrow">PERSONALIZE YOUR SUPPORT</p>
+        <h1>Tell us what help looks like for you.</h1>
+        <p class="intro">These preferences help tailor your search for legal assistance. You can update them anytime.</p>
+
+        @if (isLoading)
+        {
+            <p>Loading your profile...</p>
+        }
+        else
+        {
+            <EditForm Model="profile" OnValidSubmit="SaveProfile" FormName="victim-profile">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="form-grid">
+                    <label>
+                        I am seeking assistance for
+                        <InputSelect @bind-Value="profile.AssistanceFor" class="form-control">
+                            <option value="Myself">Myself</option>
+                            <option value="A family member">A family member</option>
+                            <option value="Myself and a family member">Myself and a family member</option>
+                        </InputSelect>
+                    </label>
+
+                    <label>
+                        Preferred language
+                        <InputText @bind-Value="profile.PreferredLanguage" class="form-control" maxlength="100" />
+                    </label>
+
+                    <label>
+                        State or region
+                        <InputText @bind-Value="profile.State" class="form-control" maxlength="100" />
+                    </label>
+
+                    <label>
+                        District
+                        <InputText @bind-Value="profile.District" class="form-control" maxlength="100" />
+                    </label>
+
+                    <label>
+                        City or town
+                        <InputText @bind-Value="profile.City" class="form-control" maxlength="100" />
+                    </label>
+
+                    <label>
+                        Preferred lawyer language
+                        <InputText @bind-Value="profile.PreferredLawyerLanguage" class="form-control" maxlength="100" />
+                    </label>
+                </div>
+
+                <label class="aid-option">
+                    <InputCheckbox @bind-Value="profile.NeedsFreeLegalAid" />
+                    <span>I need free or low-cost legal assistance</span>
+                </label>
+
+                <label class="notes-field">
+                    Other preferences
+                    <InputTextArea @bind-Value="profile.AssistancePreferences" class="form-control" maxlength="500" rows="4" placeholder="For example, accessibility needs or a preferred way to be contacted." />
+                </label>
+
+                <p class="privacy-note">Do not include confidential case details here. Only share sensitive information directly with a qualified legal professional.</p>
+
+                <div class="form-actions">
+                    <button type="submit" class="save-button">Save preferences</button>
+                    <a href="/victim-dashboard" class="cancel-link">Cancel</a>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(message))
+                {
+                    <p class="status-message" role="status">@message</p>
+                }
+            </EditForm>
+        }
+    </section>
+</main>
+
+@code {
+    private VictimProfileForm profile = new();
+    private string? currentUserId;
+    private bool isLoading = true;
+    private string message = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var currentUser = await UserManager.GetUserAsync(authState.User);
+        currentUserId = currentUser?.Id;
+
+        if (currentUser is not null)
+        {
+            var savedProfile = await DbContext.VictimProfiles
+                .SingleOrDefaultAsync(existing => existing.UserId == currentUser.Id);
+
+            if (savedProfile is not null)
+            {
+                profile = new VictimProfileForm
+                {
+                    PreferredLanguage = savedProfile.PreferredLanguage,
+                    State = savedProfile.State,
+                    District = savedProfile.District,
+                    City = savedProfile.City,
+                    AssistanceFor = savedProfile.AssistanceFor,
+                    PreferredLawyerLanguage = savedProfile.PreferredLawyerLanguage,
+                    NeedsFreeLegalAid = savedProfile.NeedsFreeLegalAid,
+                    AssistancePreferences = savedProfile.AssistancePreferences
+                };
+            }
+        }
+
+        isLoading = false;
+    }
+
+    private async Task SaveProfile()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var currentUser = await UserManager.GetUserAsync(authState.User);
+        if (currentUser is null)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        currentUserId = currentUser.Id;
+        var now = DateTime.UtcNow;
+
+        var savedProfile = await DbContext.VictimProfiles
+            .SingleOrDefaultAsync(existing => existing.UserId == currentUser.Id);
+
+        if (savedProfile is null)
+        {
+            DbContext.VictimProfiles.Add(new VictimProfileModel
+            {
+                UserId = currentUser.Id,
+                CreatedAt = now,
+                UpdatedAt = now,
+                PreferredLanguage = profile.PreferredLanguage,
+                State = profile.State,
+                District = profile.District,
+                City = profile.City,
+                AssistanceFor = profile.AssistanceFor,
+                PreferredLawyerLanguage = profile.PreferredLawyerLanguage,
+                NeedsFreeLegalAid = profile.NeedsFreeLegalAid,
+                AssistancePreferences = profile.AssistancePreferences
+            });
+        }
+        else
+        {
+            savedProfile.PreferredLanguage = profile.PreferredLanguage;
+            savedProfile.State = profile.State;
+            savedProfile.District = profile.District;
+            savedProfile.City = profile.City;
+            savedProfile.AssistanceFor = profile.AssistanceFor;
+            savedProfile.PreferredLawyerLanguage = profile.PreferredLawyerLanguage;
+            savedProfile.NeedsFreeLegalAid = profile.NeedsFreeLegalAid;
+            savedProfile.AssistancePreferences = profile.AssistancePreferences;
+            savedProfile.UpdatedAt = now;
+        }
+
+        await DbContext.SaveChangesAsync();
+        message = "Your support preferences are saved.";
+    }
+
+    private sealed class VictimProfileForm
+    {
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.StringLength(100)]
+        public string PreferredLanguage { get; set; } = "English";
+
+        [System.ComponentModel.DataAnnotations.StringLength(100)]
+        public string State { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.StringLength(100)]
+        public string District { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.StringLength(100)]
+        public string City { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.StringLength(50)]
+        public string AssistanceFor { get; set; } = "Myself";
+
+        [System.ComponentModel.DataAnnotations.StringLength(100)]
+        public string PreferredLawyerLanguage { get; set; } = string.Empty;
+
+        public bool NeedsFreeLegalAid { get; set; }
+
+        [System.ComponentModel.DataAnnotations.StringLength(500)]
+        public string AssistancePreferences { get; set; } = string.Empty;
+    }
+}
+
+<style>
+    .profile-page { min-height: 100vh; background: #f6f8fc; color: #172554; font-family: Arial, sans-serif; }
+    .profile-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 6%; background: #fff; border-bottom: 1px solid #e2e8f0; }
+    .brand { color: #172554; font-size: 20px; font-weight: 800; text-decoration: none; }
+    .back-link, .cancel-link { color: #245395; text-decoration: none; font-weight: 600; }
+    .profile-content { max-width: 760px; margin: 36px auto; padding: 0 22px 42px; }
+    .eyebrow { margin: 0 0 10px; color: #137c68; font-size: 12px; font-weight: 800; letter-spacing: 1px; }
+    h1 { max-width: 620px; margin: 0; font-size: 34px; line-height: 1.2; }
+    .intro { max-width: 600px; margin: 12px 0 28px; color: #5c687b; line-height: 1.65; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    label { display: block; color: #344054; font-size: 14px; font-weight: 650; }
+    .form-control { display: block; width: 100%; box-sizing: border-box; margin-top: 7px; padding: 11px 12px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #172554; font: inherit; }
+    .form-control:focus { outline: 2px solid #99d8cd; border-color: #137c68; }
+    .aid-option { display: flex; align-items: center; gap: 10px; margin-top: 22px; }
+    .aid-option input { width: 18px; height: 18px; accent-color: #137c68; }
+    .notes-field { margin-top: 22px; }
+    .privacy-note { margin: 16px 0; color: #667085; font-size: 13px; line-height: 1.6; }
+    .form-actions { display: flex; align-items: center; gap: 18px; margin-top: 22px; }
+    .save-button { padding: 12px 18px; border: 0; border-radius: 6px; background: #176b5b; color: #fff; font-weight: 700; cursor: pointer; }
+    .status-message { color: #176b5b; font-weight: 600; }
+    @@media (max-width: 600px) { .profile-content { margin-top: 26px; } h1 { font-size: 28px; } .form-grid { grid-template-columns: 1fr; gap: 15px; } }
+</style>

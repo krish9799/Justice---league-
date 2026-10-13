@@ -1,0 +1,168 @@
+@page "/admin/lawyers"
+@attribute [Authorize(Roles = ApplicationRoles.Admin)]
+@using JusticalLeagueWeb.Data
+@using JusticalLeagueWeb.Models
+@using LawyerProfileModel = JusticalLeagueWeb.Models.LawyerProfile
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@inject ApplicationDbContext DbContext
+@inject UserManager<ApplicationUser> UserManager
+
+<PageTitle>Lawyer Management | Justice League</PageTitle>
+
+<div style="max-width:1240px;margin:40px auto;padding:24px;font-family:Arial,sans-serif;color:#172554;">
+    <header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid #dbeafe;padding-bottom:16px;">
+        <div>
+            <h1 style="margin:0;">⚖️ Lawyer Management</h1>
+            <p style="margin:6px 0 0;color:#475467;">Review lawyer credentials and manage directory verification.</p>
+        </div>
+        <a href="/dashboard" style="color:#1d4ed8;text-decoration:none;font-weight:600;">← Back to dashboard</a>
+    </header>
+
+    @if (isLoading)
+    {
+        <p style="margin-top:24px;">Loading lawyer profiles...</p>
+    }
+    else if (profiles.Count == 0)
+    {
+        <div style="margin-top:28px;padding:20px;border:1px solid #dbeafe;border-radius:12px;background:#f8fbff;">
+            <h3>No lawyer profiles found.</h3>
+            <p>Once a lawyer signs up and submits their profile, it will appear here for review.</p>
+        </div>
+    }
+    else
+    {
+        <nav aria-label="Filter lawyer profiles" style="display:flex;gap:8px;flex-wrap:wrap;margin:24px 0;">
+            <button type="button" @onclick="() => selectedStatus = null" aria-pressed="@(selectedStatus is null)" style="padding:9px 14px;border:1px solid #cbd5e1;border-radius:8px;background:@(selectedStatus is null ? "#172554" : "white");color:@(selectedStatus is null ? "white" : "#172554");cursor:pointer;">All (@profiles.Count)</button>
+            @foreach (var status in Enum.GetValues<LawyerVerificationStatus>())
+            {
+                <button type="button" @onclick="() => selectedStatus = status" aria-pressed="@(selectedStatus == status)" style="padding:9px 14px;border:1px solid #cbd5e1;border-radius:8px;background:@(selectedStatus == status ? "#172554" : "white");color:@(selectedStatus == status ? "white" : "#172554");cursor:pointer;">@status (@CountFor(status))</button>
+            }
+        </nav>
+
+        @if (!FilteredProfiles.Any())
+        {
+            <p>No profiles currently have the selected status.</p>
+        }
+
+        @foreach (var profile in FilteredProfiles)
+        {
+            <article style="border:1px solid #cbd5e1;border-radius:12px;margin:14px 0;overflow:hidden;background:white;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;padding:18px;background:#f8fbff;">
+                    <div>
+                        <h2 style="font-size:20px;margin:0 0 6px;">@profile.FullName</h2>
+                        <p style="margin:0;color:#475467;">@GetEmail(profile.UserId) · Submitted @profile.CreatedAt.ToLocalTime().ToString("d MMM yyyy")</p>
+                    </div>
+                    <span style="display:inline-block;padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700;background:@GetStatusColor(profile.VerificationStatus);color:#0f172a;">@profile.VerificationStatus</span>
+                </div>
+
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;padding:18px;">
+                    <div><strong>Law degree</strong><p>@profile.Qualifications</p></div>
+                    <div><strong>University / institution</strong><p>@Display(profile.UniversityOrInstitution)</p></div>
+                    <div><strong>Bar Council</strong><p>@profile.StateBarCouncil<br />Enrollment: @profile.BarCouncilEnrollmentNumber</p></div>
+                    <div><strong>Additional qualifications</strong><p>@Display(profile.AdditionalLegalQualifications)</p></div>
+                    <div><strong>Professional memberships</strong><p>@Display(profile.ProfessionalMemberships)</p></div>
+                    <div><strong>Practice areas</strong><p>@GetPracticeAreas(profile)</p></div>
+                    <div><strong>Experience and location</strong><p>@profile.YearsOfExperience years · @profile.Location</p></div>
+                    <div><strong>Consultation fee</strong><p>@(profile.ConsultationFee == 0 ? "Free" : $"₹{profile.ConsultationFee}") @(profile.OffersFreeAssistance ? "· Free assistance offered" : "")</p></div>
+                </div>
+
+                <div style="padding:0 18px 18px;">
+                    <strong>Professional biography</strong>
+                    <p style="white-space:pre-wrap;">@Display(profile.ProfessionalBiography)</p>
+                    @if (!string.IsNullOrWhiteSpace(profile.VerificationDocumentPath))
+                    {
+                        <a href="/admin/lawyers/@profile.Id/verification-document" target="_blank" rel="noopener">View enrollment document: @profile.VerificationDocumentFileName</a>
+                    }
+                    else
+                    {
+                        <p style="color:#b42318;">No verification document is attached.</p>
+                    }
+                </div>
+
+                <div style="display:flex;flex-wrap:wrap;gap:8px;padding:14px 18px;border-top:1px solid #e2e8f0;">
+                    <button type="button" @onclick="() => UpdateStatus(profile.Id, LawyerVerificationStatus.Verified)" disabled="@(profile.VerificationStatus == LawyerVerificationStatus.Verified)" style="padding:8px 12px;border:0;border-radius:6px;background:#15803d;color:white;cursor:pointer;">Approve</button>
+                    <button type="button" @onclick="() => UpdateStatus(profile.Id, LawyerVerificationStatus.Pending)" disabled="@(profile.VerificationStatus == LawyerVerificationStatus.Pending)" style="padding:8px 12px;border:0;border-radius:6px;background:#fbbf24;color:#111827;cursor:pointer;">Mark pending</button>
+                    <button type="button" @onclick="() => UpdateStatus(profile.Id, LawyerVerificationStatus.Rejected)" disabled="@(profile.VerificationStatus == LawyerVerificationStatus.Rejected)" style="padding:8px 12px;border:0;border-radius:6px;background:#b42318;color:white;cursor:pointer;">Reject</button>
+                </div>
+            </article>
+        }
+    }
+</div>
+
+@code {
+    private List<LawyerProfileModel> profiles = new();
+    private readonly Dictionary<string, string> emailsByUserId = new();
+    private LawyerVerificationStatus? selectedStatus;
+    private bool isLoading = true;
+
+    private IEnumerable<LawyerProfileModel> FilteredProfiles => selectedStatus is null
+        ? profiles
+        : profiles.Where(profile => profile.VerificationStatus == selectedStatus);
+
+    protected override async Task OnInitializedAsync()
+    {
+        profiles = await DbContext.LawyerProfiles
+            .OrderByDescending(p => p.CreatedAt)
+            .ToListAsync();
+
+        foreach (var userId in profiles.Select(profile => profile.UserId).Distinct())
+        {
+            var user = await UserManager.FindByIdAsync(userId);
+            emailsByUserId[userId] = user?.Email ?? "Email unavailable";
+        }
+
+        isLoading = false;
+    }
+
+    private int CountFor(LawyerVerificationStatus status) => profiles.Count(profile => profile.VerificationStatus == status);
+
+    private string GetEmail(string userId) => emailsByUserId.GetValueOrDefault(userId, "Email unavailable");
+
+    private static string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "Not provided" : value;
+
+    private static string GetPracticeAreas(LawyerProfileModel profile)
+    {
+        if (!string.IsNullOrWhiteSpace(profile.PracticeAreas))
+        {
+            try
+            {
+                var areas = System.Text.Json.JsonSerializer.Deserialize<string[]>(profile.PracticeAreas);
+                if (areas is { Length: > 0 })
+                {
+                    return string.Join(", ", areas);
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+            }
+        }
+
+        return Display(profile.Specialization);
+    }
+
+    private async Task UpdateStatus(int profileId, LawyerVerificationStatus status)
+    {
+        var profile = await DbContext.LawyerProfiles.FindAsync(profileId);
+        if (profile is null)
+        {
+            return;
+        }
+
+        profile.VerificationStatus = status;
+        await DbContext.SaveChangesAsync();
+
+        profiles = await DbContext.LawyerProfiles
+            .OrderByDescending(p => p.CreatedAt)
+            .ToListAsync();
+    }
+
+    private static string GetStatusColor(LawyerVerificationStatus status) => status switch
+    {
+        LawyerVerificationStatus.Verified => "#dcfce7",
+        LawyerVerificationStatus.Pending => "#fef3c7",
+        LawyerVerificationStatus.Rejected => "#fee2e2",
+        _ => "#e2e8f0"
+    };
+}

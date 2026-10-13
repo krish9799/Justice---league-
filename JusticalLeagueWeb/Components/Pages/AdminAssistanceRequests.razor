@@ -1,0 +1,153 @@
+@page "/admin/assistance-requests"
+@attribute [Authorize(Roles = ApplicationRoles.Admin)]
+
+@using JusticalLeagueWeb.Data
+@using JusticalLeagueWeb.Models
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using AssistanceRequestModel = JusticalLeagueWeb.Models.AssistanceRequest
+@using JusticalLeagueWeb.Services
+
+@inject ApplicationDbContext DbContext
+@inject AssistanceRequestAttachmentStorageService AttachmentStorage
+
+<PageTitle>Assistance Request Review | Justice League</PageTitle>
+
+<main class="admin-page">
+    <header class="page-header">
+        <div>
+            <p class="eyebrow">ADMINISTRATION</p>
+            <h1>Assistance requests</h1>
+            <p class="intro">Review new requests and share concise progress updates with the person who submitted them.</p>
+        </div>
+        <a href="/admin" class="back-link">Back to admin dashboard</a>
+    </header>
+
+    <section class="queue" aria-label="Assistance request queue">
+        @if (requests.Count == 0)
+        {
+            <p class="empty-state">There are no assistance requests to review.</p>
+        }
+        else
+        {
+            @foreach (var row in requests)
+            {
+                <article class="request-row">
+                    <div class="request-meta">
+                        <div>
+                            <h2>@row.Request.RequestType</h2>
+                            <p>@row.UserName · @row.Email</p>
+                            <p>Submitted @row.Request.CreatedAt.ToLocalTime().ToString("MMM d, yyyy h:mm tt") · @row.Request.Urgency</p>
+                        </div>
+                        <span class="status-badge">@row.Request.Status</span>
+                    </div>
+
+                    <p class="summary">@row.Request.Summary</p>
+                    @foreach (var attachment in row.Attachments)
+                    {
+                        <a class="attachment-link" href="/assistance-requests/attachments/@attachment.Id/download" target="_blank" rel="noopener">Inspect supporting document: @attachment.FileName</a>
+                    }
+
+                    <div class="review-controls">
+                        <label>
+                            Status
+                            <InputSelect @bind-Value="row.Request.Status" class="form-control">
+                                @foreach (var status in AssistanceRequestStatuses.All)
+                                {
+                                    <option value="@status">@status</option>
+                                }
+                            </InputSelect>
+                        </label>
+                        <label>
+                            Update for the user
+                            <InputTextArea @bind-Value="row.Request.StatusUpdate" class="form-control" rows="2" maxlength="500" placeholder="Briefly explain the current next step." />
+                        </label>
+                    </div>
+
+                    <div class="save-row">
+                        <span class="contact-method">Preferred contact: @row.Request.PreferredContactMethod</span>
+                        <button type="button" class="save-button" @onclick="() => SaveUpdate(row)">Save update</button>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(row.Feedback))
+                    {
+                        <p class="feedback" role="status">@row.Feedback</p>
+                    }
+                </article>
+            }
+        }
+    </section>
+</main>
+
+@code {
+    private List<AssistanceRequestRow> requests = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var rows = await (
+            from request in DbContext.AssistanceRequests
+            join user in DbContext.Users on request.UserId equals user.Id
+            orderby request.CreatedAt descending
+            select new AssistanceRequestRow
+            {
+                Request = request,
+                UserName = user.FullName,
+                Email = user.Email ?? string.Empty
+            }).ToListAsync();
+
+        foreach (var row in rows)
+        {
+            row.Attachments = await AttachmentStorage.ListForRequestAsync(row.Request.Id);
+        }
+
+        requests = rows;
+    }
+
+    private async Task SaveUpdate(AssistanceRequestRow row)
+    {
+        if (!AssistanceRequestStatuses.All.Contains(row.Request.Status, StringComparer.Ordinal))
+        {
+            row.Feedback = "Choose a valid status.";
+            return;
+        }
+
+        row.Request.StatusUpdate = row.Request.StatusUpdate.Trim();
+        row.Request.UpdatedAt = DateTime.UtcNow;
+        await DbContext.SaveChangesAsync();
+        row.Feedback = "Update saved.";
+    }
+
+    private sealed class AssistanceRequestRow
+    {
+        public AssistanceRequestModel Request { get; set; } = new();
+        public string UserName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string Feedback { get; set; } = string.Empty;
+        public List<AssistanceAttachmentInfo> Attachments { get; set; } = [];
+    }
+}
+
+<style>
+    .admin-page { max-width: 1120px; margin: 36px auto; padding: 0 22px 50px; color: #172554; font-family: Arial, sans-serif; }
+    .page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 22px; padding-bottom: 20px; border-bottom: 1px solid #d8e0ea; }
+    .eyebrow { margin: 0 0 8px; color: #137c68; font-size: 12px; font-weight: 800; letter-spacing: 1px; }
+    h1 { margin: 0; font-size: 30px; }
+    .intro { margin: 8px 0 0; color: #667085; line-height: 1.6; }
+    .back-link { flex-shrink: 0; color: #245395; text-decoration: none; font-weight: 600; }
+    .queue { display: grid; gap: 14px; margin-top: 20px; }
+    .request-row { padding: 20px; border: 1px solid #d8e0ea; border-radius: 8px; background: #fff; }
+    .request-meta { display: flex; justify-content: space-between; gap: 16px; }
+    .request-meta h2 { margin: 0; font-size: 19px; }
+    .request-meta p { margin: 6px 0 0; color: #667085; font-size: 13px; }
+    .status-badge { height: fit-content; padding: 6px 9px; border-radius: 4px; background: #edf3fb; color: #315b83; font-size: 12px; font-weight: 700; }
+    .summary { margin: 16px 0; line-height: 1.6; white-space: pre-wrap; }
+    .attachment-link { display: block; margin: 8px 0; color: #245395; font-size: 13px; font-weight: 650; }
+    .review-controls { display: grid; grid-template-columns: minmax(170px, 0.7fr) minmax(280px, 1.3fr); gap: 15px; }
+    label { display: block; color: #344054; font-size: 14px; font-weight: 650; }
+    .form-control { display: block; width: 100%; box-sizing: border-box; margin-top: 7px; padding: 10px 11px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #172554; font: inherit; }
+    .save-row { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-top: 14px; }
+    .contact-method { color: #667085; font-size: 13px; }
+    .save-button { padding: 10px 14px; border: 0; border-radius: 6px; background: #176b5b; color: #fff; font-weight: 700; cursor: pointer; }
+    .feedback { margin: 10px 0 0; color: #176b5b; font-size: 13px; }
+    .empty-state { padding: 20px 0; color: #667085; }
+    @@media (max-width: 650px) { .page-header { align-items: flex-start; flex-direction: column; } .review-controls { grid-template-columns: 1fr; } .save-row { align-items: flex-start; flex-direction: column; } }
+</style>

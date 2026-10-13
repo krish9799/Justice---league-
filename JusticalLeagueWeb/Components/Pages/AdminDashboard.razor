@@ -1,0 +1,52 @@
+@page "/admin"
+@attribute [Authorize(Roles = ApplicationRoles.Admin)]
+@using JusticalLeagueWeb.Data
+@using JusticalLeagueWeb.Models
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Identity
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject UserManager<ApplicationUser> UserManager
+
+<PageTitle>Admin Dashboard | Justice League</PageTitle>
+
+<div style="max-width:1200px;margin:40px auto;padding:24px;font-family:Arial,sans-serif;color:#172554;">
+    <header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid #dbeafe;">
+        <div>
+            <h1 style="margin:0;">🛠️ Admin Dashboard</h1>
+            <p style="margin:8px 0 0;color:#475467;">Administrator control center for the Justice League platform.</p>
+        </div>
+        <a href="/" style="color:#1d4ed8;text-decoration:none;font-weight:600;">← Back to home</a>
+    </header>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:26px;">
+        <div style="padding:22px;border:1px solid #dbeafe;border-radius:16px;background:#f8fbff;">
+            <h3 style="margin-top:0;">⚖️ Lawyer Review</h3>
+            <p style="color:#475467;">Approve, mark pending, or reject lawyer profiles submitted for verification.</p>
+            <a href="/admin/lawyers" style="color:#1d4ed8;font-weight:600;">Open management panel →</a>
+        </div>
+
+        <div style="padding:22px;border:1px solid #dbeafe;border-radius:16px;background:#f8fbff;">
+            <h3 style="margin-top:0;">📨 Assistance Requests</h3>
+            <p style="color:#475467;">Review help requests and post status updates visible to the person who submitted them.</p>
+            <a href="/admin/assistance-requests" style="color:#1d4ed8;font-weight:600;">Open request queue →</a>
+        </div>
+
+        <div style="padding:22px;border:1px solid #dbeafe;border-radius:16px;background:#f8fbff;">
+            <h3 style="margin-top:0;">📊 Platform Overview</h3>
+            <p style="color:#475467;">Monitor the core records and track what is active on the Justice League platform.</p>
+            <span style="display:inline-block;padding:6px 10px;border-radius:999px;background:#dbeafe;color:#1e3a8a;font-weight:700;">Admin access</span>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string userName = "Admin";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = await UserManager.GetUserAsync(authState.User);
+        userName = user?.FullName ?? user?.Email ?? "Admin";
+    }
+}

@@ -1,0 +1,302 @@
+@page "/find-a-lawyer"
+
+@using Microsoft.EntityFrameworkCore
+@using JusticalLeagueWeb.Data
+@using JusticalLeagueWeb.Models
+
+@inject ApplicationDbContext DbContext
+
+<PageTitle>Find a Lawyer | Justice League</PageTitle>
+
+<div class="page-shell">
+    <header>
+        <div>
+            <h1>⚖️ Find a Lawyer</h1>
+            <p>Find legal professionals who may be able to help.</p>
+        </div>
+        <a href="/seeking-help">← Back to Seeking Help</a>
+    </header><section class="search-card">
+    <h2>Find the right legal support</h2>
+
+    <div class="search-grid">
+        <input type="text"
+               placeholder="Search by name or specialization..."
+               @bind="searchText"
+               @bind:event="oninput" />
+
+        <input type="text"
+               placeholder="Filter by location..."
+               @bind="locationFilter"
+               @bind:event="oninput" />
+
+        <input type="text"
+               placeholder="Filter by language..."
+               @bind="languageFilter"
+               @bind:event="oninput" />
+    </div>
+</section>
+
+@if (isLoading)
+{
+    <p class="message">Loading lawyer profiles...</p>
+}
+else if (!string.IsNullOrWhiteSpace(loadError))
+{
+    <p class="message error">@loadError</p>
+}
+else if (FilteredLawyers.Count == 0)
+{
+    <section class="empty-card">
+        <h3>No matching lawyer profiles found.</h3>
+        <p>
+            Profiles will appear here once they have been submitted.
+            Try changing your search or filters.
+        </p>
+    </section>
+}
+else
+{
+    <p class="result-count">
+        Found @FilteredLawyers.Count lawyer profile(s)
+    </p>
+
+    <div class="lawyer-grid">
+        @foreach (var lawyer in FilteredLawyers)
+        {
+            <article class="lawyer-card" @key="lawyer.Id">
+                <div class="lawyer-icon">⚖️</div>
+
+                <h2>@lawyer.FullName</h2>
+
+                <span class="status-badge @GetStatusClass(lawyer.VerificationStatus)">
+                    @lawyer.VerificationStatus
+                </span>
+
+                <p><strong>Specialization:</strong>
+                    @(string.IsNullOrWhiteSpace(lawyer.Specialization)
+                        ? "Not specified" : lawyer.Specialization)
+                </p>
+
+                <p><strong>Qualifications:</strong>
+                    @(string.IsNullOrWhiteSpace(lawyer.Qualifications)
+                        ? "Not specified" : lawyer.Qualifications)
+                </p>
+
+                <p><strong>Experience:</strong> @lawyer.YearsOfExperience year(s)</p>
+
+                <p><strong>Location:</strong>
+                    @(string.IsNullOrWhiteSpace(lawyer.Location)
+                        ? "Not specified" : lawyer.Location)
+                </p>
+
+                <p><strong>Languages:</strong>
+                    @(string.IsNullOrWhiteSpace(lawyer.Languages)
+                        ? "Not specified" : lawyer.Languages)
+                </p>
+
+                <p><strong>Consultation fee:</strong>
+                    @(lawyer.ConsultationFee == 0
+                        ? "Not specified"
+                        : $"₹{lawyer.ConsultationFee}")
+                </p>
+
+                @if (lawyer.OffersFreeAssistance)
+                {
+                    <span class="free-badge">Free assistance offered</span>
+                }
+
+                @if (lawyer.VerificationStatus != LawyerVerificationStatus.Verified)
+                {
+                    <p class="verification-note">
+                        This profile has not yet been verified.
+                    </p>
+                }
+            </article>
+        }
+    </div>
+}
+
+</div>
+
+@code {
+    private List<JusticalLeagueWeb.Models.LawyerProfile> lawyers = new();
+    private string searchText = "";
+    private string locationFilter = "";
+    private string languageFilter = "";
+    private bool isLoading = true;
+    private string? loadError;
+
+private List<JusticalLeagueWeb.Models.LawyerProfile> FilteredLawyers =>
+    lawyers.Where(lawyer =>
+        (string.IsNullOrWhiteSpace(searchText) ||
+         (lawyer.FullName ?? "").Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+         (lawyer.Specialization ?? "").Contains(searchText, StringComparison.OrdinalIgnoreCase))
+        &&
+        (string.IsNullOrWhiteSpace(locationFilter) ||
+         (lawyer.Location ?? "").Contains(locationFilter, StringComparison.OrdinalIgnoreCase))
+        &&
+        (string.IsNullOrWhiteSpace(languageFilter) ||
+         (lawyer.Languages ?? "").Contains(languageFilter, StringComparison.OrdinalIgnoreCase))
+        &&
+        lawyer.VerificationStatus != LawyerVerificationStatus.Rejected
+    ).ToList();
+
+protected override async Task OnInitializedAsync()
+{
+    try
+    {
+        lawyers = await DbContext.LawyerProfiles
+            .AsNoTracking()
+            .ToListAsync();
+    }
+    catch
+    {
+        loadError = "We couldn't load lawyer profiles. Please try again later.";
+    }
+    finally
+    {
+        isLoading = false;
+    }
+}
+
+private static string GetStatusClass(LawyerVerificationStatus status) =>
+    status switch
+    {
+        LawyerVerificationStatus.Verified => "verified",
+        LawyerVerificationStatus.Pending => "pending",
+        _ => "rejected"
+    };
+
+}
+
+<style>
+    .page-shell {
+        max-width: 1100px;
+        margin: 40px auto;
+        padding: 24px;
+        font-family: Arial, sans-serif;
+        color: #172554;
+    }
+
+    header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+        border-bottom: 2px solid #dbeafe;
+        padding-bottom: 18px;
+        margin-bottom: 24px;
+    }
+
+    header h1 {
+        margin-bottom: 8px;
+    }
+
+    header a {
+        color: #1d4ed8;
+        text-decoration: none;
+        font-weight: 600;
+    }
+
+    .search-card, .empty-card {
+        background: #f8fbff;
+        border: 1px solid #dbeafe;
+        border-radius: 16px;
+        padding: 24px;
+        margin-bottom: 24px;
+    }
+
+    .search-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 12px;
+        margin-top: 18px;
+    }
+
+    .search-grid input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 12px;
+        border: 1px solid #bfdbfe;
+        border-radius: 10px;
+        font-size: 15px;
+    }
+
+    .lawyer-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 20px;
+    }
+
+    .lawyer-card {
+        background: white;
+        border: 1px solid #dbeafe;
+        border-radius: 16px;
+        padding: 22px;
+        box-shadow: 0 4px 14px rgba(30, 64, 175, 0.06);
+        overflow-wrap: anywhere;
+    }
+
+    .lawyer-card h2 {
+        margin: 10px 0;
+        font-size: 21px;
+    }
+
+    .lawyer-card p {
+        line-height: 1.6;
+    }
+
+    .lawyer-icon {
+        font-size: 30px;
+    }
+
+    .status-badge, .free-badge {
+        display: inline-block;
+        padding: 6px 10px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: bold;
+        margin: 4px 0 10px;
+    }
+
+    .verified {
+        background: #dcfce7;
+        color: #166534;
+    }
+
+    .pending {
+        background: #fef3c7;
+        color: #92400e;
+    }
+
+    .rejected {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+
+    .free-badge {
+        background: #dbeafe;
+        color: #1d4ed8;
+    }
+
+    .verification-note {
+        color: #92400e;
+        font-size: 13px;
+    }
+
+    .result-count, .message {
+        margin: 20px 0;
+    }
+
+    .error {
+        color: #b91c1c;
+    }
+
+    @@media (max-width: 600px) {
+        .page-shell {
+            margin: 16px auto;
+            padding: 16px;
+        }
+    }
+</style>

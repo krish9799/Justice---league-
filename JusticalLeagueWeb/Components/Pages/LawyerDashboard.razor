@@ -1,0 +1,328 @@
+@page "/lawyer-dashboard"
+@attribute [Authorize(Roles = ApplicationRoles.Lawyer)]
+@using JusticalLeagueWeb.Data
+@using JusticalLeagueWeb.Models
+@using LawyerProfileModel = JusticalLeagueWeb.Models.LawyerProfile
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@inject ApplicationDbContext DbContext
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject UserManager<ApplicationUser> UserManager
+
+<PageTitle>Lawyer Dashboard | Justice League</PageTitle>
+
+<div style="max-width:1100px;margin:40px auto;padding:24px;font-family:Arial,sans-serif;color:#172554;">
+    <header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid #dbeafe;padding-bottom:16px;">
+        <div>
+            <h1 style="margin:0;">⚖️ Lawyer Dashboard</h1>
+            <p style="margin:6px 0 0;color:#475467;">Your professional identity and verification status.</p>
+        </div>
+        <a href="/lawyer-profile" style="color:#1d4ed8;text-decoration:none;font-weight:600;">Edit profile →</a>
+    </header>
+
+    @if (isLoading)
+    {
+        <p style="margin-top:24px;">Loading your lawyer profile...</p>
+    }
+    else if (profile is null)
+    {
+        <div style="margin-top:28px;padding:24px;border:1px solid #dbeafe;border-radius:12px;background:#f8fbff;">
+            <h3>No lawyer profile found</h3>
+            <p>You need to complete your lawyer profile before it appears in the legal directory.</p>
+            <a href="/lawyer-profile" style="display:inline-block;padding:10px 18px;background:#172554;color:white;border-radius:8px;text-decoration:none;">Create profile</a>
+        </div>
+    }
+    else
+    {
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;margin-top:28px;">
+            <div style="padding:22px;border:1px solid #dbeafe;border-radius:16px;background:#f8fbff;">
+                <h3 style="margin-top:0;">Professional status</h3>
+                <span style="display:inline-block;padding:6px 10px;border-radius:999px;background:@GetStatusColor(profile.VerificationStatus);color:#0f172a;font-weight:700;">@profile.VerificationStatus</span>
+            </div>
+
+            <div style="padding:22px;border:1px solid #dbeafe;border-radius:16px;background:#f8fbff;">
+                <h3 style="margin-top:0;">Practice summary</h3>
+                <p style="margin:0;color:#475467;">@profile.Specialization</p>
+                <p style="margin:8px 0 0;color:#475467;">@profile.Location</p>
+            </div>
+
+            <div style="padding:22px;border:1px solid #dbeafe;border-radius:16px;background:#f8fbff;">
+                <h3 style="margin-top:0;">Consultation</h3>
+                <p style="margin:0;color:#475467;">@(profile.ConsultationFee == 0 ? "Free consultation" : $"₹{profile.ConsultationFee} per consult")</p>
+                <p style="margin:8px 0 0;color:#475467;">@(profile.OffersFreeAssistance ? "Offers free assistance" : "Paid assistance only")</p>
+            </div>
+        </div>
+
+        <div style="margin-top:28px;padding:24px;border:1px solid #dbeafe;border-radius:16px;background:white;">
+            <h3 style="margin-top:0;">Profile details</h3>
+            <p><strong>Name:</strong> @profile.FullName</p>
+            <p><strong>Law degree:</strong> @profile.Qualifications</p>
+            <p><strong>University / institution:</strong> @Display(profile.UniversityOrInstitution)</p>
+            <p><strong>Additional qualifications:</strong> @Display(profile.AdditionalLegalQualifications)</p>
+            <p><strong>Professional memberships:</strong> @Display(profile.ProfessionalMemberships)</p>
+            <p><strong>Practice areas:</strong> @GetPracticeAreas(profile)</p>
+            <p><strong>Biography:</strong></p>
+            <p style="white-space:pre-wrap;">@Display(profile.ProfessionalBiography)</p>
+            <p><strong>Years of experience:</strong> @profile.YearsOfExperience</p>
+            <p><strong>Languages:</strong> @profile.Languages</p>
+            <p><strong>Bar council:</strong> @profile.StateBarCouncil</p>
+            <p><strong>Enrollment number:</strong> @profile.BarCouncilEnrollmentNumber</p>
+        </div>
+
+        @if (profile.VerificationStatus == LawyerVerificationStatus.Verified)
+        {
+            <section class="requests-panel" aria-labelledby="available-requests-heading">
+                <div class="requests-heading">
+                    <div>
+                        <h2 id="available-requests-heading">Available assistance requests</h2>
+                        <p>Requests are shown without applicant identity or attached documents.</p>
+                    </div>
+                    <span class="request-count">@availableRequests.Count</span>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(requestMessage))
+                {
+                    <p class="request-feedback" role="status">@requestMessage</p>
+                }
+
+                @if (availableRequests.Count == 0)
+                {
+                    <p class="empty-requests">There are no open requests matching your availability right now.</p>
+                }
+                else
+                {
+                    <div class="request-list">
+                        @foreach (var request in availableRequests)
+                        {
+                            <article class="request-card" @key="request.Id">
+                                <div class="request-card-heading">
+                                    <div>
+                                        <h3>Request JL-@request.Id.ToString("D5") · @request.RequestType</h3>
+                                        <p>@request.Urgency · Received @request.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")</p>
+                                    </div>
+                                    <span class="request-status">@request.Status</span>
+                                </div>
+                                <p class="request-summary">@request.Summary</p>
+                                <div class="request-actions">
+                                    <button type="button" class="accept-button" disabled="@(respondingRequestId == request.Id)" @onclick="() => RespondToRequest(request.Id, accept: true)">Accept request</button>
+                                    <button type="button" class="decline-button" disabled="@(respondingRequestId == request.Id)" @onclick="() => RespondToRequest(request.Id, accept: false)">Decline</button>
+                                </div>
+                            </article>
+                        }
+                    </div>
+                }
+            </section>
+        }
+        else
+        {
+            <section class="requests-panel" aria-labelledby="requests-unavailable-heading">
+                <h2 id="requests-unavailable-heading">Assistance requests</h2>
+                <p>Requests become available after an administrator verifies your profile.</p>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private LawyerProfileModel? profile;
+    private List<AssistanceRequest> availableRequests = [];
+    private string? currentUserId;
+    private string requestMessage = string.Empty;
+    private int? respondingRequestId;
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var currentUser = await UserManager.GetUserAsync(authState.User);
+
+        if (currentUser is not null)
+        {
+            currentUserId = currentUser.Id;
+            profile = await DbContext.LawyerProfiles
+                .SingleOrDefaultAsync(p => p.UserId == currentUser.Id);
+
+            if (profile?.VerificationStatus == LawyerVerificationStatus.Verified)
+            {
+                await LoadAvailableRequestsAsync();
+            }
+        }
+
+        isLoading = false;
+    }
+
+    private async Task LoadAvailableRequestsAsync()
+    {
+        if (string.IsNullOrWhiteSpace(currentUserId))
+        {
+            availableRequests = [];
+            return;
+        }
+
+        var candidates = await DbContext.AssistanceRequests
+            .AsNoTracking()
+            .Where(request => request.AssignedLawyerUserId == null
+                && (request.Status == AssistanceRequestStatuses.Submitted
+                    || request.Status == AssistanceRequestStatuses.InReview))
+            .OrderByDescending(request => request.Urgency == "Time-sensitive")
+            .ThenBy(request => request.CreatedAt)
+            .Take(100)
+            .ToListAsync();
+
+        availableRequests = candidates
+            .Where(request => !GetDeclinedLawyerIds(request.DeclinedByLawyerUserIds).Contains(currentUserId, StringComparer.Ordinal))
+            .ToList();
+    }
+
+    private async Task RespondToRequest(int requestId, bool accept)
+    {
+        if (string.IsNullOrWhiteSpace(currentUserId))
+        {
+            requestMessage = "Sign in again to respond to a request.";
+            return;
+        }
+
+        var currentProfile = await DbContext.LawyerProfiles
+            .AsNoTracking()
+            .SingleOrDefaultAsync(existing => existing.UserId == currentUserId);
+
+        if (currentProfile?.VerificationStatus != LawyerVerificationStatus.Verified)
+        {
+            requestMessage = "Only administrator-verified lawyers can respond to assistance requests.";
+            return;
+        }
+
+        var request = await DbContext.AssistanceRequests
+            .AsNoTracking()
+            .SingleOrDefaultAsync(existing => existing.Id == requestId);
+
+        if (request is null
+            || request.AssignedLawyerUserId is not null
+            || request.Status is not (AssistanceRequestStatuses.Submitted or AssistanceRequestStatuses.InReview))
+        {
+            requestMessage = "This request is no longer available.";
+            await LoadAvailableRequestsAsync();
+            return;
+        }
+
+        var declinedLawyerIds = GetDeclinedLawyerIds(request.DeclinedByLawyerUserIds);
+        if (declinedLawyerIds.Contains(currentUserId, StringComparer.Ordinal))
+        {
+            requestMessage = "You have already declined this request.";
+            await LoadAvailableRequestsAsync();
+            return;
+        }
+
+        respondingRequestId = requestId;
+        requestMessage = string.Empty;
+        var now = DateTime.UtcNow;
+        var originalDeclines = request.DeclinedByLawyerUserIds;
+        int updatedRows;
+
+        if (accept)
+        {
+            var update = "A verified lawyer has accepted your request and may contact you using your preferred method.";
+            updatedRows = await DbContext.AssistanceRequests
+                .Where(existing => existing.Id == requestId
+                    && existing.AssignedLawyerUserId == null
+                    && existing.DeclinedByLawyerUserIds == originalDeclines
+                    && (existing.Status == AssistanceRequestStatuses.Submitted
+                        || existing.Status == AssistanceRequestStatuses.InReview))
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(existing => existing.AssignedLawyerUserId, currentUserId)
+                    .SetProperty(existing => existing.AssignedAt, now)
+                    .SetProperty(existing => existing.Status, AssistanceRequestStatuses.Contacted)
+                    .SetProperty(existing => existing.StatusUpdate, update)
+                    .SetProperty(existing => existing.UpdatedAt, now));
+
+            requestMessage = updatedRows == 1
+                ? "Request accepted. The requestor will see that a verified lawyer has accepted."
+                : "Another response updated this request. Refresh the list and try again.";
+        }
+        else
+        {
+            declinedLawyerIds.Add(currentUserId);
+            var updatedDeclines = System.Text.Json.JsonSerializer.Serialize(declinedLawyerIds);
+            updatedRows = await DbContext.AssistanceRequests
+                .Where(existing => existing.Id == requestId
+                    && existing.AssignedLawyerUserId == null
+                    && existing.DeclinedByLawyerUserIds == originalDeclines
+                    && (existing.Status == AssistanceRequestStatuses.Submitted
+                        || existing.Status == AssistanceRequestStatuses.InReview))
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(existing => existing.DeclinedByLawyerUserIds, updatedDeclines)
+                    .SetProperty(existing => existing.UpdatedAt, now));
+
+            requestMessage = updatedRows == 1
+                ? "Request declined. It remains available to other verified lawyers."
+                : "Another response updated this request. Refresh the list and try again.";
+        }
+
+        respondingRequestId = null;
+        await LoadAvailableRequestsAsync();
+    }
+
+    private static List<string> GetDeclinedLawyerIds(string value)
+    {
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<List<string>>(value) ?? [];
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return [];
+        }
+    }
+
+    private static string GetStatusColor(LawyerVerificationStatus status) => status switch
+    {
+        LawyerVerificationStatus.Verified => "#dcfce7",
+        LawyerVerificationStatus.Pending => "#fef3c7",
+        LawyerVerificationStatus.Rejected => "#fee2e2",
+        _ => "#e2e8f0"
+    };
+
+    private static string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "Not provided" : value;
+
+    private static string GetPracticeAreas(LawyerProfileModel profile)
+    {
+        if (!string.IsNullOrWhiteSpace(profile.PracticeAreas))
+        {
+            try
+            {
+                var areas = System.Text.Json.JsonSerializer.Deserialize<string[]>(profile.PracticeAreas);
+                if (areas is { Length: > 0 })
+                {
+                    return string.Join(", ", areas);
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+            }
+        }
+
+        return Display(profile.Specialization);
+    }
+}
+
+<style>
+    .requests-panel { margin-top: 28px; padding: 22px; border: 1px solid #dbe3ec; border-radius: 8px; background: #fff; }
+    .requests-heading, .request-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .requests-heading h2 { margin: 0; font-size: 21px; }
+    .requests-heading p, .request-card-heading p { margin: 6px 0 0; color: #667085; font-size: 13px; }
+    .request-count { min-width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: #dceee9; color: #176b5b; font-weight: 700; }
+    .empty-requests { margin: 18px 0 0; padding-top: 16px; border-top: 1px solid #e2e8f0; color: #667085; }
+    .request-list { display: grid; gap: 12px; margin-top: 18px; }
+    .request-card { padding: 18px; border: 1px solid #e2e8f0; border-radius: 6px; }
+    .request-card h3 { margin: 0; font-size: 16px; }
+    .request-status { padding: 5px 8px; border-radius: 4px; background: #edf3fb; color: #315b83; font-size: 12px; font-weight: 700; }
+    .request-summary { margin: 14px 0; color: #344054; line-height: 1.6; white-space: pre-wrap; }
+    .request-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .accept-button, .decline-button { padding: 9px 12px; border: 0; border-radius: 5px; font-weight: 650; cursor: pointer; }
+    .accept-button { background: #176b5b; color: #fff; }
+    .decline-button { border: 1px solid #cbd5e1; background: #fff; color: #344054; }
+    .accept-button:disabled, .decline-button:disabled { opacity: .6; cursor: wait; }
+    .request-feedback { margin: 14px 0 0; color: #176b5b; font-size: 14px; font-weight: 600; }
+</style>

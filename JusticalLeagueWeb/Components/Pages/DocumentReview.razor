@@ -1,0 +1,302 @@
+@page "/document-review"
+@attribute [Authorize(Roles = "Victim,Family")]
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using JusticalLeagueWeb.Services
+
+@inject DocumentReviewService ReviewService
+@inject DocumentReviewStorageService ReviewStorage
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<PageTitle>Document Review | Justice League</PageTitle>
+
+<main class="review-page">
+    <header class="page-header">
+        <a href="/victim-dashboard" class="brand">Justice League</a>
+        <a href="/victim-dashboard" class="back-link">Back to dashboard</a>
+    </header>
+
+    <section class="page-content">
+        <p class="eyebrow">DOCUMENT EXPLAINER</p>
+        <h1>Get a plain-language document review.</h1>
+        <p class="intro">Upload a PDF or UTF-8 text file for an AI-generated summary of what it appears to say, dates it mentions, and general questions to raise with a qualified legal professional.</p>
+
+        <section class="upload-section" aria-labelledby="upload-heading">
+            <h2 id="upload-heading">Choose a document</h2>
+            <InputFile OnChange="HandleFileSelected" accept=".pdf,.txt,application/pdf,text/plain" />
+            @if (!string.IsNullOrWhiteSpace(selectedFileName))
+            {
+                <p class="selected-file">Selected: @selectedFileName</p>
+            }
+            <p class="file-limit">PDF or UTF-8 text, up to 10 MB. Scanned or unclear pages may not be interpreted accurately.</p>
+
+            <div class="privacy-callout">
+                <strong>Before you continue</strong>
+                <p>After you start the review, the document is sent over HTTPS to OpenAI. The original and result are encrypted and saved in your account history so you can return to them or delete them. OpenAI may process or retain submitted content under its own policies. Remove information you do not want to share.</p>
+                <label class="consent-option">
+                    <InputCheckbox @bind-Value="consentGiven" />
+                    <span>I understand and agree to send this document to the configured AI provider for review.</span>
+                </label>
+            </div>
+
+            @if (!ReviewService.IsConfigured)
+            {
+                <p class="configuration-message">AI review is not configured yet. Ask the site administrator to configure the document-review provider.</p>
+            }
+
+            <button type="button" class="review-button" disabled="@(selectedFile is null || !consentGiven || isReviewing || !ReviewService.IsConfigured)" @onclick="ReviewDocument">
+                @(isReviewing ? "Reviewing document..." : "Review document")
+            </button>
+            @if (!string.IsNullOrWhiteSpace(statusMessage))
+            {
+                <p class="success-message" role="status">@statusMessage</p>
+            }
+            @if (!string.IsNullOrWhiteSpace(errorMessage))
+            {
+                <p class="error-message" role="alert">@errorMessage</p>
+            }
+        </section>
+
+        <section class="history-section" aria-labelledby="history-heading">
+            <div class="history-heading">
+                <div>
+                    <p class="eyebrow">PRIVATE TO YOUR ACCOUNT</p>
+                    <h2 id="history-heading">Saved reviews</h2>
+                </div>
+                <span class="history-count">@savedReviews.Count</span>
+            </div>
+
+            @if (savedReviews.Count == 0)
+            {
+                <p class="empty-state">Completed reviews will be saved here.</p>
+            }
+            else
+            {
+                <div class="saved-list">
+                    @foreach (var review in savedReviews)
+                    {
+                        <article class="saved-review">
+                            <div class="saved-review-heading">
+                                <div>
+                                    <h3>@review.FileName</h3>
+                                    <p>@review.CreatedAt.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</p>
+                                </div>
+                                <a href="/document-review/@review.Id/download" class="download-link">Download original</a>
+                            </div>
+                            <details>
+                                <summary>Open saved AI review</summary>
+                                <pre>@review.ReviewText</pre>
+                            </details>
+                            @if (deleteConfirmationId == review.Id)
+                            {
+                                <div class="delete-confirmation">
+                                    <span>Delete this saved document and review?</span>
+                                    <button type="button" @onclick="() => DeleteReview(review.Id)">Delete</button>
+                                    <button type="button" @onclick="CancelDelete">Keep it</button>
+                                </div>
+                            }
+                            else
+                            {
+                                <button type="button" class="delete-link" @onclick="() => ConfirmDelete(review.Id)">Delete saved copy</button>
+                            }
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+
+        @if (!string.IsNullOrWhiteSpace(reviewResult))
+        {
+            <section class="result-section" aria-labelledby="result-heading">
+                <p class="eyebrow">AI-GENERATED INFORMATION</p>
+                <h2 id="result-heading">Document review</h2>
+                <pre>@reviewResult</pre>
+                <p class="result-warning">AI can miss context, misread dates, or make mistakes. Verify important details with a qualified lawyer or legal-aid service before acting.</p>
+            </section>
+        }
+
+        <nav class="next-links" aria-label="More legal support">
+            <a href="/find-a-lawyer">Find a lawyer</a>
+            <a href="/assistance-requests">Request or track assistance</a>
+        </nav>
+    </section>
+</main>
+
+@code {
+    private const long MaxUploadBytes = 10 * 1024 * 1024;
+    private IBrowserFile? selectedFile;
+    private string selectedFileName = string.Empty;
+    private string reviewResult = string.Empty;
+    private string errorMessage = string.Empty;
+    private string statusMessage = string.Empty;
+    private string? currentUserId;
+    private List<StoredDocumentReview> savedReviews = [];
+    private int? deleteConfirmationId;
+    private bool consentGiven;
+    private bool isReviewing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        currentUserId = authState.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (!string.IsNullOrWhiteSpace(currentUserId))
+        {
+            await LoadSavedReviews();
+        }
+    }
+
+    private void HandleFileSelected(InputFileChangeEventArgs args)
+    {
+        reviewResult = string.Empty;
+        errorMessage = string.Empty;
+        statusMessage = string.Empty;
+        selectedFile = null;
+        selectedFileName = string.Empty;
+        consentGiven = false;
+
+        var file = args.File;
+        var extension = Path.GetExtension(file.Name);
+        if (!extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase)
+            && !extension.Equals(".txt", StringComparison.OrdinalIgnoreCase))
+        {
+            errorMessage = "Choose a PDF or UTF-8 text file.";
+            return;
+        }
+
+        if (file.Size <= 0 || file.Size > MaxUploadBytes)
+        {
+            errorMessage = "Choose a non-empty file that is no larger than 10 MB.";
+            return;
+        }
+
+        selectedFile = file;
+        selectedFileName = Path.GetFileName(file.Name);
+    }
+
+    private async Task ReviewDocument()
+    {
+        if (selectedFile is null || !consentGiven || !ReviewService.IsConfigured || string.IsNullOrWhiteSpace(currentUserId))
+        {
+            return;
+        }
+
+        isReviewing = true;
+        reviewResult = string.Empty;
+        errorMessage = string.Empty;
+
+        try
+        {
+            await ReviewStorage.EnsureCanStoreAsync(currentUserId);
+            var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            var userId = authState.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                errorMessage = "Your sign-in has expired. Sign in again before reviewing a document.";
+                return;
+            }
+
+            await using var uploadedStream = selectedFile.OpenReadStream(MaxUploadBytes);
+            await using var memoryStream = new MemoryStream();
+            await uploadedStream.CopyToAsync(memoryStream);
+            var documentBytes = memoryStream.ToArray();
+            reviewResult = await ReviewService.ReviewAsync(userId, selectedFile.Name, documentBytes);
+            await ReviewStorage.SaveAsync(userId, selectedFile.Name, documentBytes, reviewResult);
+            statusMessage = "Review completed and saved to your private history.";
+            await LoadSavedReviews();
+        }
+        catch (InvalidOperationException exception)
+        {
+            errorMessage = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "The AI provider could not be reached. Try again later or contact the site administrator.";
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            errorMessage = "The AI provider returned an unreadable response. Try again later.";
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            errorMessage = "The review was generated but could not be saved. Keep this page open and contact the site administrator.";
+        }
+        catch (IOException)
+        {
+            errorMessage = "The selected file could not be read. Choose it again and retry.";
+        }
+        finally
+        {
+            isReviewing = false;
+        }
+    }
+
+    private async Task LoadSavedReviews()
+    {
+        if (!string.IsNullOrWhiteSpace(currentUserId))
+        {
+            savedReviews = await ReviewStorage.GetForUserAsync(currentUserId);
+        }
+    }
+
+    private void ConfirmDelete(int reviewId) => deleteConfirmationId = reviewId;
+
+    private void CancelDelete() => deleteConfirmationId = null;
+
+    private async Task DeleteReview(int reviewId)
+    {
+        if (string.IsNullOrWhiteSpace(currentUserId))
+        {
+            return;
+        }
+
+        await ReviewStorage.DeleteAsync(reviewId, currentUserId);
+        deleteConfirmationId = null;
+        statusMessage = "Saved document and review deleted.";
+        await LoadSavedReviews();
+    }
+}
+
+<style>
+    .review-page { min-height: 100vh; background: #f6f8fc; color: #172554; font-family: Arial, sans-serif; }
+    .page-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 6%; background: #fff; border-bottom: 1px solid #e2e8f0; }
+    .brand { color: #172554; font-size: 20px; font-weight: 800; text-decoration: none; }
+    .back-link, .next-links a { color: #245395; text-decoration: none; font-weight: 600; }
+    .page-content { max-width: 860px; margin: 34px auto; padding: 0 22px 48px; }
+    .eyebrow { margin: 0 0 8px; color: #137c68; font-size: 12px; font-weight: 800; letter-spacing: 1px; }
+    h1 { max-width: 700px; margin: 0; font-size: 34px; line-height: 1.2; }
+    .intro { max-width: 680px; margin: 12px 0 26px; color: #5c687b; line-height: 1.65; }
+    .upload-section, .result-section { padding: 23px; border: 1px solid #d8e0ea; border-radius: 8px; background: #fff; }
+    .upload-section h2, .result-section h2 { margin: 0 0 17px; font-size: 21px; }
+    input[type="file"] { max-width: 100%; color: #344054; }
+    .selected-file { margin: 12px 0 0; color: #176b5b; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+    .file-limit { margin: 8px 0 18px; color: #667085; font-size: 13px; line-height: 1.55; }
+    .privacy-callout { margin-top: 18px; padding: 16px; border-left: 4px solid #d5a12b; background: #fff9e9; color: #533d0b; font-size: 14px; line-height: 1.6; }
+    .privacy-callout p { margin: 6px 0 12px; }
+    .consent-option { display: flex; align-items: flex-start; gap: 10px; font-weight: 650; }
+    .consent-option input { flex: 0 0 18px; width: 18px; height: 18px; margin-top: 2px; accent-color: #176b5b; }
+    .configuration-message, .error-message { color: #9f2929; font-size: 14px; line-height: 1.5; }
+    .review-button { margin-top: 18px; padding: 12px 17px; border: 0; border-radius: 6px; background: #176b5b; color: #fff; font-weight: 700; cursor: pointer; }
+    .review-button:disabled { background: #9aa8a5; cursor: not-allowed; }
+    .success-message { color: #176b5b; font-size: 14px; font-weight: 650; }
+    .history-section { margin-top: 28px; }
+    .history-heading, .saved-review-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .history-heading h2 { margin: 0; font-size: 21px; }
+    .history-count { min-width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: #dceee9; color: #176b5b; font-weight: 700; }
+    .empty-state { padding: 18px 0; color: #667085; }
+    .saved-list { display: grid; gap: 12px; margin-top: 14px; }
+    .saved-review { padding: 19px; border: 1px solid #d8e0ea; border-radius: 8px; background: #fff; }
+    .saved-review h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+    .saved-review-heading p { margin: 6px 0 0; color: #667085; font-size: 13px; }
+    .download-link, .delete-link { color: #245395; font-size: 13px; font-weight: 650; }
+    .saved-review details { margin-top: 15px; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+    .saved-review summary { color: #344054; cursor: pointer; font-weight: 650; }
+    .saved-review pre { margin: 12px 0 0; color: #344054; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.7; }
+    .delete-link { margin-top: 14px; padding: 0; border: 0; background: none; cursor: pointer; }
+    .delete-confirmation { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; font-size: 13px; }
+    .delete-confirmation button { padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 5px; background: #fff; color: #344054; cursor: pointer; }
+    .delete-confirmation button:first-of-type { border-color: #b42318; background: #b42318; color: white; }
+    .next-links { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 22px; }
+    @@media (max-width: 600px) { .page-content { margin-top: 24px; } h1 { font-size: 28px; } .upload-section, .result-section { padding: 17px; } }
+</style>

@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/*.db-journal
+**/App_Data/LawyerVerificationDocuments/**
+**/App_Data/DataProtectionKeys/**
+**/App_Data/TestDocuments/**
+.env
+.env.*
+!.env.example
+**/*.user

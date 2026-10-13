@@ -1,0 +1,97 @@
+@page "/register"
+@using System.ComponentModel.DataAnnotations
+@using JusticalLeagueWeb.Data
+
+<PageTitle>Register | Justice League</PageTitle>
+
+<div class="register-page">
+    <header class="register-header">
+        <a href="/" class="brand">⚖️ Justice League</a>
+        <a href="/">← Back to Home</a>
+    </header>
+
+    <main class="register-container">
+        <section class="register-card">
+            <h1>Create Your Account</h1>
+
+            <p class="subtitle">
+                Everyone deserves to be heard.
+                Let's help you find the support you need.
+            </p>
+
+            <form method="post" action="/account/register">
+                <AntiforgeryToken />
+                <label for="role">I want to register as</label>
+                <select id="role" name="Role" class="form-input" required>
+                    <option value="">Select account type</option>
+                    <option value="Victim">Victim / Person Seeking Help</option>
+                    <option value="Family">Victim's Family</option>
+                    <option value="Lawyer">Lawyer</option>
+                </select>
+
+                <label for="name">Full Name</label>
+                <input id="name" name="FullName" class="form-input" placeholder="Enter your full name" maxlength="100" required />
+
+                <label for="email">Email Address</label>
+                <input id="email" name="Email" class="form-input" type="email" placeholder="Enter your email" required />
+
+                <label for="password">Password</label>
+                <input id="password" name="Password" class="form-input" type="password" placeholder="Create a password" minlength="8" required />
+                <p class="password-help">Use at least 8 characters, including an uppercase letter, a lowercase letter, a number, and a symbol.</p>
+
+                <label for="confirmPassword">Confirm Password</label>
+                <input id="confirmPassword" name="ConfirmPassword" class="form-input" type="password" placeholder="Re-enter your password" minlength="8" required />
+
+                <button type="submit" class="register-button">Create Account</button>
+                @if (ErrorMessage is not null)
+                {
+                    <p class="status-message">@ErrorMessage</p>
+                }
+            </form>
+
+            <p class="login-link">
+                Already have an account?
+                <a href="/login">Log in</a>
+            </p>
+        </section>
+    </main>
+</div>
+
+<style>
+    .register-page { min-height: 100vh; background: #f3f6fb; color: #172b4d; font-family: Arial, sans-serif; }
+    .register-header { background: #10264a; color: white; padding: 20px 7%; display: flex; justify-content: space-between; align-items: center; gap: 15px; }
+    .register-header a { color: white; text-decoration: none; }
+    .brand { font-size: 22px; font-weight: bold; }
+    .register-container { display: flex; justify-content: center; padding: 40px 16px; }
+    .register-card { background: white; width: 100%; max-width: 480px; padding: 30px; border-radius: 14px; box-shadow: 0 5px 25px #00000012; }
+    h1 { text-align: center; margin-bottom: 10px; }
+    .subtitle { text-align: center; color: #667085; line-height: 1.6; margin-bottom: 25px; }
+    label { display: block; margin-top: 16px; margin-bottom: 7px; font-weight: 600; }
+    .form-input { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #ccd5e2; border-radius: 7px; font-size: 15px; background: white; }
+    .form-input:focus { outline: 2px solid #a8c7fa; border-color: #315da8; }
+    .register-button { width: 100%; margin-top: 25px; padding: 13px; border: none; border-radius: 7px; background: #173b70; color: white; font-size: 16px; font-weight: bold; cursor: pointer; }
+    .register-button:hover { background: #245395; }
+    .login-link { text-align: center; margin-top: 22px; }
+    .login-link a { color: #245395; font-weight: bold; }
+    .status-message { margin-top: 16px; text-align: center; color: #173b70; }
+    .password-help { margin: 6px 0 0; color: #667085; font-size: 13px; }
+    .validation-message { color: #b42318; font-size: 13px; }
+    @@media (max-width: 480px) { .register-card { padding: 22px 18px; } .brand { font-size: 18px; } }
+</style>
+
+@code {
+    [SupplyParameterFromQuery(Name = "error")]
+    public string? Error { get; set; }
+
+    private string? ErrorMessage => Error switch
+    {
+        "invalid-role" => "Please select an account type.",
+        "invalid-details" => "Enter your name and a valid email address.",
+        "invalid-password" => "Use a password of at least 8 characters and make sure both passwords match.",
+        "password-policy" => "Your password must contain at least 8 characters, including an uppercase letter, a lowercase letter, a number, and a symbol.",
+        "email-exists" => "An account with that email already exists. Try signing in instead.",
+        "role-assignment-failed" => "Your account could not be assigned the selected role. Please try again later.",
+        "registration-failed" => "The account could not be created. Verify your name and email address, then try again.",
+        _ => null
+    };
+}

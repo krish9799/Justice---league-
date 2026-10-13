@@ -1,0 +1,113 @@
+@page "/seeking-help"
+
+<PageTitle>Seeking Help | Justice League</PageTitle>
+
+<div class="dashboard">
+    <header>
+        <h1>⚖️ Justice League</h1>
+        <nav class="account-links">
+            <a href="/">← Back to Home</a>
+            <a href="/login">Log in</a>
+            <a href="/register">Create account</a>
+        </nav>
+    </header>
+
+    <section class="welcome">
+        <h2>You Deserve to Be Heard.</h2>
+        <p>You don't have to navigate difficult situations alone.</p>
+    </section>
+
+    <h3>How Can We Support You?</h3>
+
+    <div class="options">
+        <a href="/legal-information" class="card">
+            <h4>📚 Legal Information</h4>
+            <p>Explore general legal information and resources.</p>
+        </a>
+
+        <a href="/reported-cases" class="card">
+            <h4>🔎 Explore Reported Cases</h4>
+            <p>Learn about reported cases and their progress.</p>
+        </a>
+
+        <a href="/find-a-lawyer" class="card">
+            <h4>⚖️ Find a Lawyer</h4>
+            <p>Explore legal professionals who may be able to assist.</p>
+        </a>
+
+        <a href="/support" class="card">
+            <h4>💙 Help and Support</h4>
+            <p>Explore support resources.</p>
+        </a>
+    </div>
+
+    <footer>
+        This educational project does not replace advice from a qualified lawyer.
+    </footer>
+</div>
+
+<style>
+    .dashboard {
+        max-width: 900px;
+        margin: 40px auto;
+        padding: 24px;
+        font-family: Arial, sans-serif;
+        color: #172554;
+    }
+
+    header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        border-bottom: 2px solid #dbeafe;
+        padding-bottom: 16px;
+    }
+
+    header a {
+        color: #1d4ed8;
+        text-decoration: none;
+    }
+
+    .account-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+    }
+
+    .welcome {
+        background: #eff6ff;
+        padding: 28px;
+        margin: 24px 0;
+        border-radius: 16px;
+    }
+
+    .welcome h2 {
+        font-size: 30px;
+    }
+
+    .options {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+    }
+
+    .card {
+        padding: 20px;
+        border: 1px solid #dbeafe;
+        border-radius: 12px;
+        text-decoration: none;
+        color: #172554;
+    }
+
+    .card:hover {
+        background: #eff6ff;
+        border-color: #2563eb;
+    }
+
+    footer {
+        margin-top: 30px;
+        font-size: 13px;
+        color: #64748b;
+    }
+</style>

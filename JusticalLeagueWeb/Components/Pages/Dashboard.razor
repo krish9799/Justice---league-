@@ -1,0 +1,500 @@
+@page "/victim-dashboard"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+
+@using System.Security.Claims
+@using JusticalLeagueWeb.Data
+@using JusticalLeagueWeb.Models
+@using Microsoft.AspNetCore.Identity
+
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<PageTitle>Victim Dashboard | Justice League</PageTitle>
+
+<div class="victim-dashboard">
+
+    <header class="topbar">
+        <a href="/" class="brand">
+            <span class="brand-icon">⚖️</span>
+            <span>Justice League</span>
+        </a>
+
+        <div class="account">
+            <span class="welcome-user">Hello, @userName</span>
+            <form method="post" action="/account/logout">
+                <AntiforgeryToken />
+                <button class="logout-button" type="submit">Log out</button>
+            </form>
+        </div>
+    </header>
+
+    <main>
+
+        <section class="hero">
+            <div class="hero-content">
+                <span class="eyebrow">YOUR PERSONAL LEGAL SPACE</span>
+
+                <h1>You deserve to be heard.</h1>
+
+                <p>
+                    Find legal support, understand your options, and
+                    keep track of the next steps in your journey.
+                </p>
+
+                <a href="/find-a-lawyer" class="primary-button">
+                    Find Legal Help <span>→</span>
+                </a>
+            </div>
+
+            <div class="hero-symbol">⚖️</div>
+        </section>
+
+        <section class="section">
+            <div class="section-heading">
+                <div>
+                    <span class="eyebrow">GET STARTED</span>
+                    <h2>How can we help you today?</h2>
+                </div>
+            </div>
+
+            <div class="action-grid">
+
+                <a href="/find-a-lawyer" class="action-card featured">
+                    <div class="icon-box blue">⚖️</div>
+                    <h3>Find a Lawyer</h3>
+                    <p>
+                        Explore legal professionals by specialization,
+                        location, language, and consultation fees.
+                    </p>
+                    <span class="card-link">Explore lawyers →</span>
+                </a>
+
+                <a href="/assistance-requests" class="action-card">
+                    <div class="icon-box purple">📝</div>
+                    <h3>Request Legal Assistance</h3>
+                    <p>
+                        Send a private request and follow its review
+                        and next steps from your dashboard.
+                    </p>
+                    <span class="card-link">Request or track help →</span>
+                </a>
+
+                <a href="/document-review" class="action-card">
+                    <div class="icon-box green">📄</div>
+                    <h3>Understand a Document</h3>
+                    <p>Get an AI-generated plain-language summary and general questions to discuss with a lawyer.</p>
+                    <span class="card-link">Review a document →</span>
+                </a>
+
+                <a href="/legal-information" class="action-card">
+                    <div class="icon-box green">📚</div>
+                    <h3>Know Your Rights</h3>
+                    <p>
+                        Explore general legal information and
+                        understand relevant procedures.
+                    </p>
+                    <span class="card-link">Explore resources →</span>
+                </a>
+
+                <a href="/support" class="action-card">
+                    <div class="icon-box orange">🤝</div>
+                    <h3>Support Resources</h3>
+                    <p>
+                        Discover resources that may help you
+                        navigate a difficult situation.
+                    </p>
+                    <span class="card-link">Find support →</span>
+                </a>
+
+            </div>
+        </section>
+
+        <section class="case-section">
+            <div class="case-content">
+                <div class="icon-box dark">📋</div>
+
+                <div>
+                        <h2>Your Assistance Requests</h2>
+                    <p>
+                        Check current request statuses and read the latest updates
+                        from the review team.
+                    </p>
+                    <a href="/assistance-requests" class="card-link">View request history →</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="urgent-section">
+            <div class="urgent-icon">🆘</div>
+
+            <div class="urgent-content">
+                <h2>Need urgent legal assistance?</h2>
+                <p>
+                    If a deadline or hearing is approaching, seek
+                    qualified legal advice as soon as possible.
+                </p>
+            </div>
+
+            <a href="/find-a-lawyer" class="urgent-button">
+                Find Legal Support →
+            </a>
+        </section>
+
+        <section class="privacy-note">
+            <span>🔒</span>
+            <p>
+                <strong>Your information matters.</strong>
+                Sensitive case details should only be shared with
+                authorized people. Justice League provides access
+                to information and support, not guaranteed legal outcomes.
+            </p>
+        </section>
+
+    </main>
+
+    <footer>
+        <span>⚖️ Justice League</span>
+        <span>Access to legal information and assistance.</span>
+    </footer>
+
+</div>
+
+@code {
+    private string userName = "Member";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState =
+            await AuthenticationStateProvider.GetAuthenticationStateAsync();
+
+        var user = authState.User;
+
+        userName =
+            user.FindFirstValue(ClaimTypes.GivenName)
+            ?? user.Identity?.Name
+            ?? "Member";
+    }
+
+}
+
+<style>
+    .victim-dashboard {
+        min-height: 100vh;
+        background: #f6f8fc;
+        color: #172554;
+        font-family: Arial, sans-serif;
+    }
+
+    .topbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 16px;
+        padding: 18px 6%;
+        background: #ffffff;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: #172554;
+        text-decoration: none;
+        font-size: 21px;
+        font-weight: 800;
+    }
+
+    .brand-icon {
+        font-size: 28px;
+    }
+
+    .account {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 14px;
+    }
+
+    .welcome-user {
+        color: #475569;
+        font-size: 14px;
+    }
+
+    .logout-button {
+        border: 1px solid #cbd5e1;
+        background: white;
+        padding: 9px 15px;
+        border-radius: 9px;
+        cursor: pointer;
+        color: #172554;
+    }
+
+    main {
+        max-width: 1150px;
+        margin: auto;
+        padding: 30px 24px;
+    }
+
+    .hero {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 25px;
+        padding: 48px;
+        border-radius: 22px;
+        background: linear-gradient(120deg, #172554, #1e40af);
+        color: white;
+        overflow: hidden;
+    }
+
+    .hero-content {
+        max-width: 650px;
+    }
+
+    .eyebrow {
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 1.8px;
+        color: #64748b;
+    }
+
+    .hero .eyebrow {
+        color: #bfdbfe;
+    }
+
+    .hero h1 {
+        font-size: clamp(30px, 4vw, 46px);
+        line-height: 1.15;
+        margin: 16px 0;
+    }
+
+    .hero p {
+        max-width: 560px;
+        color: #dbeafe;
+        line-height: 1.8;
+    }
+
+    .primary-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 15px;
+        margin-top: 16px;
+        padding: 13px 19px;
+        border-radius: 10px;
+        background: white;
+        color: #172554;
+        text-decoration: none;
+        font-weight: 700;
+    }
+
+    .hero-symbol {
+        font-size: 110px;
+        opacity: 0.2;
+    }
+
+    .section {
+        margin-top: 38px;
+    }
+
+    .section-heading {
+        margin-bottom: 20px;
+    }
+
+    .section-heading h2 {
+        margin: 8px 0 0;
+        font-size: 25px;
+    }
+
+    .action-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+    }
+
+    .action-card {
+        padding: 24px;
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        color: #172554;
+        text-decoration: none;
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .action-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 24px rgba(23, 37, 84, 0.08);
+    }
+
+    .action-card.featured {
+        border-color: #93c5fd;
+    }
+
+    .icon-box {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 48px;
+        height: 48px;
+        border-radius: 13px;
+        font-size: 24px;
+    }
+
+    .blue { background: #dbeafe; }
+    .purple { background: #ede9fe; }
+    .green { background: #dcfce7; }
+    .orange { background: #ffedd5; }
+    .dark { background: #e2e8f0; }
+
+    .action-card h3 {
+        margin: 18px 0 10px;
+        font-size: 19px;
+    }
+
+    .action-card p {
+        color: #64748b;
+        line-height: 1.7;
+        font-size: 14px;
+    }
+
+    .card-link {
+        display: inline-block;
+        margin-top: 10px;
+        color: #1d4ed8;
+        font-weight: 700;
+        font-size: 14px;
+    }
+
+    .case-section {
+        margin-top: 25px;
+        padding: 25px;
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+    }
+
+    .case-content {
+        display: flex;
+        align-items: flex-start;
+        gap: 18px;
+    }
+
+    .case-content h2 {
+        margin-top: 2px;
+        font-size: 20px;
+    }
+
+    .case-content p {
+        color: #64748b;
+        line-height: 1.7;
+    }
+
+    .coming-soon {
+        display: inline-block;
+        margin-top: 5px;
+        padding: 7px 10px;
+        border-radius: 6px;
+        background: #eff6ff;
+        color: #1d4ed8;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.8px;
+    }
+
+    .urgent-section {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin-top: 25px;
+        padding: 25px;
+        border: 1px solid #fecaca;
+        border-radius: 16px;
+        background: #fff7f7;
+    }
+
+    .urgent-icon {
+        font-size: 35px;
+    }
+
+    .urgent-content {
+        flex: 1;
+    }
+
+    .urgent-content h2 {
+        margin: 0 0 8px;
+        font-size: 19px;
+        color: #991b1b;
+    }
+
+    .urgent-content p {
+        margin: 0;
+        color: #7f1d1d;
+        line-height: 1.7;
+        font-size: 14px;
+    }
+
+    .urgent-button {
+        flex-shrink: 0;
+        padding: 12px 15px;
+        border-radius: 9px;
+        background: #991b1b;
+        color: white;
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .privacy-note {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        margin-top: 25px;
+        color: #64748b;
+        font-size: 13px;
+        line-height: 1.7;
+    }
+
+    .privacy-note p {
+        margin: 0;
+    }
+
+    footer {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding: 22px 6%;
+        border-top: 1px solid #e2e8f0;
+        background: white;
+        color: #64748b;
+        font-size: 12px;
+    }
+
+    @@media (max-width: 650px) {
+        main {
+            padding: 20px 15px;
+        }
+
+        .hero {
+            padding: 30px 23px;
+        }
+
+        .hero-symbol {
+            display: none;
+        }
+
+        .action-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .urgent-section {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .urgent-button {
+            align-self: flex-start;
+        }
+    }
+</style>
